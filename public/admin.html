@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Mart - Admin Panel</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div id="login-view" class="admin-login hidden">
+  <div class="login-card">
+    <h1>🛒 Daily Mart</h1>
+    <p class="sub">অ্যাডমিন প্যানেলে স্বাগতম</p>
+    <form id="admin-login-form">
+      <input name="email" type="email" required placeholder="Admin Email">
+      <input name="password" type="password" required placeholder="Password">
+      <button class="btn primary btn-block" type="submit">লগইন</button>
+    </form>
+    <div id="login-msg" class="form-msg"></div>
+    <p style="text-align:center;margin-top:14px"><a href="/" style="color:var(--muted);font-size:.85rem">← ওয়েবসাইটে ফিরে যান</a></p>
+  </div>
+</div>
+
+<div id="panel" class="admin-panel hidden">
+  <aside class="sidebar">
+    <div class="side-logo">🛒 <b>Daily Mart</b><small>Admin Panel</small></div>
+    <nav id="side-nav"></nav>
+    <div class="side-foot">
+      <div id="admin-name"></div>
+      <button class="btn sm ghost" onclick="adminLogout()">লগআউট</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar-admin">
+      <button id="menu-toggle" class="btn sm ghost">☰</button>
+      <h2 id="page-title">Dashboard</h2>
+      <div class="lang-switch">
+        <button id="adm-lang" class="btn sm ghost">EN</button>
+      </div>
+    </div>
+    <div id="content" class="content"></div>
+  </div>
+</div>
+
+<!-- Product modal -->
+<div id="modal" class="modal hidden"><div class="modal-card" style="max-width:760px;max-height:90vh;overflow-y:auto" id="modal-body"></div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="/js/admin.js"></script>
+</body>
+</html>
