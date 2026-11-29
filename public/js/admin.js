@@ -707,7 +707,12 @@ async function pgMessages() {
       </div>
     </div>`;
   if (_chatPoll) clearInterval(_chatPoll);
-  _chatPoll = setInterval(() => { if (currentPage === 'messages') pgMessages(); }, 8000);
+  _chatPoll = setInterval(() => {
+    if (currentPage !== 'messages') return;
+    const inp = $('#chat-reply-input');
+    if (inp && document.activeElement === inp) return; // don't wipe typing
+    pgMessages();
+  }, 8000);
   if (_chatConv) openChatConv(_chatConv, true);
   else $('#chat-thread').innerHTML = `<div class="chat-empty" style="margin:auto">${t('no_messages') || 'Select a conversation'}</div>`;
 }

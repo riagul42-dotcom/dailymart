@@ -808,6 +808,8 @@ function chatBubble(m) {
 }
 async function chatLoad(box) {
   if (!chatReady()) { renderChatGuest(box); return; }
+  const inp = box.querySelector('.chat-input');
+  if (inp && document.activeElement === inp) return; // don't wipe what user is typing
   const q = state.user ? '' : ('?phone=' + encodeURIComponent(chatParams().phone));
   const msgs = await api('/api/chat/mine' + q).catch(() => []);
   box.innerHTML = (msgs.length ? msgs.map(chatBubble).join('') : `<div class="chat-empty">${T('no_messages') || 'No messages yet — say hello!'}</div>`)
