@@ -62,3 +62,10 @@ body { background:#f0f2f5; }
 }
 
 .nav-badge { background:#e64980; color:#fff; font-size:.68rem; font-weight:700; border-radius:10px; padding:1px 7px; margin-left:4px; }
+
+.chat-conv{padding:11px 13px;border-bottom:1px solid var(--border);cursor:pointer}
+.chat-conv:hover{background:var(--bg)}
+.chat-conv.on{background:rgba(230,73,128,.08);border-left:3px solid #e64980}
+.chat-thread{overflow-y:auto}
+.chat-input{flex:1;border:1px solid var(--border);border-radius:20px;padding:9px 14px;font-size:.9rem}
+

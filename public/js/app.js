@@ -625,6 +625,10 @@ async function viewAccount(sub) {
       </aside>
       <div>${content}</div>
     </div></div>`;
+  if (sub === 'messages') {
+    const el = $('#acct-chat');
+    if (el) mountAccountChat(el);
+  }
 }
 function profileHtml() {
   const u = state.user;
@@ -784,73 +788,77 @@ async function viewPage(slug) {
 }
 
 // ---------- Auth ----------
-// ---------- Message Us ----------
+// ---------- Live chat ----------
+let _chatTimer = null;
+function chatReady() {
+  if (state.user) return true;
+  return !!localStorage.getItem('dm_msg_phone');
+}
+function chatParams() {
+  if (state.user) return {};
+  return { phone: localStorage.getItem('dm_msg_phone') || '', name: localStorage.getItem('dm_msg_name') || '' };
+}
+function chatBubble(m) {
+  const mine = m.sender === 'user';
+  const who = mine ? '' : (m.sender_name || T('admin'));
+  return `<div class="chat-row ${mine ? 'me' : 'them'}">
+    ${!mine ? `<div class="chat-who">${esc(who)}</div>` : ''}
+    <div class="chat-bubble">${esc(m.text)}<div class="chat-time">${fmtDateTime(m.created_at)}</div></div>
+  </div>`;
+}
+async function chatLoad(box) {
+  if (!chatReady()) { renderChatGuest(box); return; }
+  const q = state.user ? '' : ('?phone=' + encodeURIComponent(chatParams().phone));
+  const msgs = await api('/api/chat/mine' + q).catch(() => []);
+  box.innerHTML = (msgs.length ? msgs.map(chatBubble).join('') : `<div class="chat-empty">${T('no_messages') || 'No messages yet — say hello!'}</div>`)
+    + `<form class="chat-form" data-chat="1"><input class="chat-input" maxlength="2000" placeholder="${T('your_message') || 'Type a message...'}" autocomplete="off"><button class="btn primary" type="submit">➤</button></form>`;
+  box.querySelector('.chat-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const inp = e.target.querySelector('.chat-input');
+    const text = inp.value.trim(); if (!text) return;
+    inp.disabled = true;
+    try {
+      await api('/api/chat/send', { method: 'POST', body: { text, ...chatParams() } });
+      inp.value = ''; inp.disabled = false; chatLoad(box);
+    } catch { inp.disabled = false; }
+  });
+  const th = box.querySelector('.chat-thread');
+  if (th) th.scrollTop = th.scrollHeight;
+}
+function renderChatGuest(box) {
+  box.innerHTML = `<div class="chat-guest">
+    <p style="margin-bottom:10px">${T('need_help_msg') || 'To chat with us, enter your name and phone number:'}</p>
+    <div class="field"><input id="cg-name" placeholder="${T('name') || 'Name'}" maxlength="120"></div>
+    <div class="field"><input id="cg-phone" placeholder="${T('phone') || 'Phone'}" maxlength="20"></div>
+    <button class="btn primary btn-block" id="cg-save">${T('send_message') || 'Start Chat'}</button>
+    <div id="cg-err" class="form-msg err"></div>
+  </div>`;
+  $('#cg-save').onclick = () => {
+    const n = $('#cg-name').value.trim(), p = $('#cg-phone').value.trim();
+    if (!n || !p) { $('#cg-err').textContent = T('required') || 'Required'; return; }
+    localStorage.setItem('dm_msg_name', n); localStorage.setItem('dm_msg_phone', p);
+    chatLoad(box);
+  };
+}
 function openMsgModal(preset) {
   const m = $('#msg-modal'); if (!m) return;
   $('#msg-modal-title').textContent = T('message_us');
-  $('#lbl-name').textContent = T('name') || 'Name';
-  $('#lbl-phone').textContent = T('phone') || 'Phone';
-  $('#lbl-email').textContent = T('email') + ' (' + T('optional') + ')';
-  $('#lbl-subject').textContent = T('subject');
-  $('#lbl-msg').textContent = T('your_message');
-  $('#msg-send-btn').textContent = T('send_message');
-  $('#msg-login-hint').style.display = 'none';
-  if (state.user) {
-    $('#msg-name').value = state.user.name || '';
-    $('#msg-phone').value = state.user.phone || '';
-    $('#msg-email').value = state.user.email || '';
-    $('#msg-name').readOnly = $('#msg-phone').readOnly = true;
-  } else {
-    $('#msg-name').value = $('#msg-phone').value = $('#msg-email').value = '';
-    $('#msg-name').readOnly = $('#msg-phone').readOnly = false;
-    $('#msg-login-hint').textContent = T('need_help_msg');
-    $('#msg-login-hint').style.display = 'block';
-  }
-  $('#msg-subject').value = preset === 'sell' ? T('sell_subject') : '';
-  $('#msg-body').value = '';
-  $('#msg-form-msg').textContent = ''; $('#msg-form-msg').className = 'form-msg';
-  const hint = $('#msg-login-hint');
-  if (preset === 'sell') { hint.textContent = T('sell_hint'); hint.style.display = 'block'; }
-  else if (!state.user) { hint.textContent = T('need_help_msg'); hint.style.display = 'block'; }
-  else hint.style.display = 'none';
   m.style.display = 'flex';
+  const box = $('#chat-box');
+  if (_chatTimer) { clearInterval(_chatTimer); _chatTimer = null; }
+  chatLoad(box);
+  _chatTimer = setInterval(() => { if ($('#msg-modal').style.display !== 'none') chatLoad(box); }, 5000);
 }
-async function submitMsgForm(e) {
-  e.preventDefault();
-  const btn = $('#msg-send-btn'); btn.disabled = true;
-  try {
-    await api('/api/messages', { method: 'POST', body: {
-      name: $('#msg-name').value, phone: $('#msg-phone').value, email: $('#msg-email').value,
-      subject: $('#msg-subject').value, message: $('#msg-body').value,
-      website: e.target.website.value
-    }});
-    if (!state.user) localStorage.setItem('dm_msg_phone', $('#msg-phone').value.trim());
-    $('#msg-form-msg').textContent = T('message_sent'); $('#msg-form-msg').className = 'form-msg ok';
-    e.target.reset();
-    setTimeout(() => { $('#msg-modal').style.display = 'none'; }, 1200);
-  } catch (err) {
-    $('#msg-form-msg').textContent = err.message === 'too_long' ? 'Too long' : T('error') || 'Error';
-    $('#msg-form-msg').className = 'form-msg err';
-  } finally { btn.disabled = false; }
+function mountAccountChat(el) {
+  chatLoad(el);
+  if (_chatAcctTimer) clearInterval(_chatAcctTimer);
+  _chatAcctTimer = setInterval(() => chatLoad(el), 8000);
 }
+let _chatAcctTimer = null;
 
 // ---------- Messages (account) ----------
 async function messagesHtml() {
-  const q = state.user ? '' : ('?phone=' + encodeURIComponent(localStorage.getItem('dm_msg_phone') || ''));
-  const list = await api('/api/messages/mine' + q).catch(() => []);
-  const st = { open: T('message_status_open'), replied: T('message_status_replied'), closed: T('message_status_closed') };
-  if (!list.length) return `<div class="form-card"><p style="text-align:center;color:var(--muted);padding:20px">${T('no_messages')}</p>
-    <button class="btn primary btn-block" onclick="openMsgModal()">${T('message_us')}</button></div>`;
-  return list.map(m => `<div class="form-card">
-    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
-      <b>${esc(m.subject || T('message_us'))}</b>
-      <span style="font-size:.78rem;color:var(--muted)">${fmtDateTime(m.created_at)} · ${st[m.status] || m.status}</span>
-    </div>
-    <p style="margin:8px 0;white-space:pre-wrap">${esc(m.message)}</p>
-    ${m.admin_reply ? `<div style="background:#e8f8ef;border-radius:8px;padding:12px;margin-top:8px">
-      <b style="color:var(--success);font-size:.85rem">${T('admin')}: ${T('admin_reply')}</b>
-      <p style="white-space:pre-wrap;margin-top:4px">${esc(m.admin_reply)}</p></div>` : ''}
-  </div>`).join('');
+  return `<div class="form-card"><div id="acct-chat" style="min-height:380px"></div></div>`;
 }
 function fmtDateTime(d) { try { return new Date(d.replace(' ', 'T')).toLocaleString(); } catch { return d; } }
 
@@ -1025,7 +1033,7 @@ function applySettings() {
 // ---------- Message unread badge ----------
 let _msgBadgeInt = null;
 async function updateMsgBadge() {
-  const n = state.user ? (await api('/api/messages/unread-count').catch(() => ({ count: 0 }))).count || 0 : 0;
+  const n = state.user ? (await api('/api/chat/unread').catch(() => ({ count: 0 }))).count || 0 : 0;
   const badge = n > 0 ? `<span class="msg-badge">${n > 99 ? '99+' : n}</span>` : '';
   const mf = $('#msg-float');
   if (mf) mf.innerHTML = `💬${badge}`;
@@ -1155,7 +1163,6 @@ $('#tab-login').onclick = () => switchTab('login');
 $('#tab-register').onclick = () => switchTab('register');
 $('#login-form').addEventListener('submit', doLogin);
 $('#register-form').addEventListener('submit', doRegister);
-const _msgForm = $('#msg-form'); if (_msgForm) _msgForm.addEventListener('submit', submitMsgForm);
 // star rating input
 document.addEventListener('click', e => {
   if (e.target.closest('#star-input')) {

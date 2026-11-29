@@ -479,6 +479,11 @@ app.post('/api/messages', messageLimiter, (req, res) => {
   const info = db.prepare('INSERT INTO messages (user_id, name, phone, email, subject, message, unread_admin) VALUES (?,?,?,?,?,?,1)')
     .run(u && u.role === 'user' ? u.id : null, finalName.slice(0, 120), finalPhone.slice(0, 20),
          String(email || uname.email || '').slice(0, 120), String(subject || '').slice(0, 200), finalMsg);
+  // mirror into live chat so admin/customer can talk directly
+  const ckey = (u && u.role === 'user') ? 'u:' + u.id : ('p:' + finalPhone);
+  const ctext = (subject ? String(subject).slice(0, 200) + ': ' : '') + finalMsg;
+  db.prepare('INSERT INTO chat (conv_key, sender, sender_name, text, unread_admin) VALUES (?,?,?,?,1)')
+    .run(ckey, 'user', finalName, ctext.slice(0, 2000));
   res.json({ ok: true, id: info.lastInsertRowid });
 });
 
@@ -507,6 +512,98 @@ app.get('/api/messages/unread-count', (req, res) => {
   const u = authUser(req);
   if (!u || u.role !== 'user') return res.json({ count: 0 });
   res.json({ count: db.prepare('SELECT COUNT(*) c FROM messages WHERE user_id=? AND unread_user=1').get(u.id).c });
+});
+
+// ---------- Live chat (customer <-> admin, real-time-ish) ----------
+db.exec(`CREATE TABLE IF NOT EXISTS chat (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  conv_key TEXT NOT NULL,
+  sender TEXT NOT NULL,
+  sender_name TEXT DEFAULT '',
+  text TEXT NOT NULL,
+  unread_admin INTEGER DEFAULT 0,
+  unread_user INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_chat_conv ON chat(conv_key, id)');
+
+function chatKeyOf(req) {
+  const u = authUser(req);
+  if (u && u.role === 'user') return 'u:' + u.id;
+  const p = String((req.body && req.body.phone) || req.query.phone || '').trim();
+  return p ? 'p:' + p : null;
+}
+
+app.post('/api/chat/send', messageLimiter, (req, res) => {
+  const key = chatKeyOf(req);
+  if (!key) return res.status(401).json({ error: 'login_or_phone' });
+  const text = String((req.body && req.body.text) || '').trim();
+  if (!text || text.length > 2000) return res.status(400).json({ error: 'bad_text' });
+  let name = '';
+  if (key.startsWith('u:')) {
+    const u = db.prepare('SELECT name FROM users WHERE id=?').get(+key.slice(2));
+    name = (u && u.name) || '';
+  } else {
+    name = String((req.body && req.body.name) || '').slice(0, 120);
+  }
+  db.prepare('INSERT INTO chat (conv_key, sender, sender_name, text, unread_admin) VALUES (?,?,?,?,1)')
+    .run(key, 'user', name, text);
+  res.json({ ok: true });
+});
+
+app.get('/api/chat/mine', (req, res) => {
+  const key = chatKeyOf(req);
+  if (!key) return res.status(401).json({ error: 'login_or_phone' });
+  const rows = db.prepare('SELECT id, sender, sender_name, text, created_at FROM chat WHERE conv_key=? ORDER BY id DESC LIMIT 300').all(key).reverse();
+  db.prepare("UPDATE chat SET unread_user=0 WHERE conv_key=? AND sender='admin'").run(key);
+  res.json(rows);
+});
+
+app.get('/api/chat/unread', (req, res) => {
+  const key = chatKeyOf(req);
+  if (!key) return res.json({ count: 0 });
+  res.json({ count: db.prepare("SELECT COUNT(*) c FROM chat WHERE conv_key=? AND sender='admin' AND unread_user=1").get(key).c });
+});
+
+app.get('/api/admin/chat/conversations', requireAdmin, (req, res) => {
+  const convs = db.prepare(`SELECT conv_key,
+      MAX(id) AS last_id,
+      SUM(CASE WHEN sender='user' AND unread_admin=1 THEN 1 ELSE 0 END) AS unread
+    FROM chat GROUP BY conv_key ORDER BY last_id DESC`).all();
+  const out = convs.map(c => {
+    const last = db.prepare('SELECT sender, sender_name, text, created_at FROM chat WHERE id=?').get(c.last_id);
+    let name = '', phone = '';
+    if (c.conv_key.startsWith('u:')) {
+      const u = db.prepare('SELECT name, phone FROM users WHERE id=?').get(+c.conv_key.slice(2));
+      if (u) { name = u.name || ''; phone = u.phone || ''; }
+    } else {
+      phone = c.conv_key.slice(2);
+      const nm = db.prepare("SELECT sender_name FROM chat WHERE conv_key=? AND sender='user' AND sender_name!='' ORDER BY id DESC LIMIT 1").get(c.conv_key);
+      name = nm ? nm.sender_name : '';
+    }
+    return { key: c.conv_key, name, phone, unread: c.unread || 0, last, last_at: last ? last.created_at : '' };
+  });
+  res.json(out);
+});
+
+app.get('/api/admin/chat/thread', requireAdmin, (req, res) => {
+  const key = String(req.query.key || '');
+  if (!key) return res.status(400).json({ error: 'bad_key' });
+  const rows = db.prepare('SELECT id, sender, sender_name, text, created_at FROM chat WHERE conv_key=? ORDER BY id DESC LIMIT 300').all(key).reverse();
+  db.prepare('UPDATE chat SET unread_admin=0 WHERE conv_key=?').run(key);
+  res.json(rows);
+});
+
+app.post('/api/admin/chat/reply', requireAdmin, (req, res) => {
+  const key = String((req.body && req.body.key) || '');
+  const text = String((req.body && req.body.text) || '').trim();
+  if (!key || !text || text.length > 2000) return res.status(400).json({ error: 'bad_request' });
+  db.prepare('INSERT INTO chat (conv_key, sender, text, unread_user) VALUES (?,?,?,1)').run(key, 'admin', text);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/chat/unread-count', requireAdmin, (req, res) => {
+  res.json({ count: db.prepare("SELECT COUNT(*) c FROM chat WHERE sender='user' AND unread_admin=1").get().c });
 });
 
 // Guest order tracking: order_no + phone

@@ -217,7 +217,7 @@ function renderNav() {
 }
 async function pollMsgUnread() {
   try {
-    const r = await api('/api/admin/messages/unread-count');
+    const r = await api('/api/admin/chat/unread-count').catch(() => api('/api/admin/messages/unread-count'));
     const c = r.count || 0;
     if (c !== msgUnread) { msgUnread = c; renderNav(); }
   } catch {}
@@ -682,60 +682,65 @@ async function modReview(id, status) { await api('/api/admin/reviews/' + id, { m
 async function delReview(id) { if (!confirm(t('confirm_delete'))) return; await api('/api/admin/reviews/' + id, { method: 'DELETE' }); pgReviews(); }
 
 // ---------- Messages ----------
+// ---------- Live chat (admin) ----------
+let _chatConv = null, _chatPoll = null;
 async function pgMessages() {
-  const status = $('#msg-filter') ? $('#msg-filter').value : 'open';
-  const list = await api('/api/admin/messages' + (status ? '?status=' + status : ''));
+  const convs = await api('/api/admin/chat/conversations').catch(() => []);
   content.innerHTML = `
-    <div class="panel"><div class="toolbar">
-      <select id="msg-filter" onchange="pgMessages()">
-        <option value="open" ${status === 'open' ? 'selected' : ''}>${t('message_status_open') || 'Open'}</option>
-        <option value="all" ${status === 'all' ? 'selected' : ''}>${t('all')}</option>
-        <option value="replied" ${status === 'replied' ? 'selected' : ''}>${t('replied')}</option>
-        <option value="closed" ${status === 'closed' ? 'selected' : ''}>${t('mark_closed')}</option>
-      </select>
-    </div>
-    <div class="table-wrap" style="margin-top:14px"><table class="data-table">
-      <thead><tr><th>${t('date')}</th><th>${t('message_from')}</th><th>${t('phone')}</th><th>${t('subject')}</th><th>${t('message')}</th><th>${t('message_status')}</th><th>${t('actions')}</th></tr></thead>
-      <tbody>${list.map(m => `<tr>
-        <td>${fmtD(m.created_at)}</td>
-        <td><b>${esc(m.name)}</b>${m.user_id ? '' : ` <span class="status-pill pending">${t('guest')}</span>`}</td>
-        <td>${esc(m.phone)}</td>
-        <td>${esc(m.subject || '—')}</td>
-        <td style="max-width:260px">${esc(m.message).slice(0, 90)}${m.message.length > 90 ? '…' : ''}</td>
-        <td><span class="status-pill ${m.status === 'replied' ? 'delivered' : m.status === 'closed' ? 'cancelled' : 'pending'}">${t('message_status_' + m.status) || m.status}</span></td>
-        <td><button class="btn sm primary" onclick="openMsgDetail(${m.id})">${t('view')}</button></td></tr>`).join('') || `<tr><td colspan="7" style="text-align:center;padding:30px">${t('no_messages')}</td></tr>`}
-      </tbody></table></div></div>`;
+    <div class="panel" style="display:flex;gap:0;min-height:480px;padding:0;overflow:hidden">
+      <div id="chat-conv-list" style="width:280px;border-right:1px solid var(--border);overflow-y:auto;flex-shrink:0">
+        ${convs.length ? convs.map(c => `<div class="chat-conv ${_chatConv === c.key ? 'on' : ''}" data-key="${esc(c.key)}" onclick="openChatConv('${esc(c.key)}')">
+          <div style="display:flex;justify-content:space-between;gap:6px">
+            <b style="font-size:.88rem">${esc(c.name || c.phone || c.key)}</b>
+            ${c.unread ? `<span class="nav-badge">${c.unread}</span>` : ''}
+          </div>
+          <div style="font-size:.75rem;color:var(--muted)">${esc((c.last ? c.last.text : '').slice(0, 60))}</div>
+          <div style="font-size:.68rem;color:var(--muted)">${fmtD(c.last_at)}</div>
+        </div>`).join('') : `<div style="padding:30px;text-align:center;color:var(--muted)">${t('no_messages')}</div>`}
+      </div>
+      <div id="chat-thread-pane" style="flex:1;display:flex;flex-direction:column;min-width:0">
+        <div id="chat-thread" class="chat-thread" style="flex:1;padding:14px"></div>
+        <form id="chat-reply-form" style="display:flex;gap:8px;padding:12px;border-top:1px solid var(--border)" onsubmit="return sendChatReply(event)">
+          <input id="chat-reply-input" class="chat-input" maxlength="2000" placeholder="${t('write_reply')}..." autocomplete="off">
+          <button class="btn primary" type="submit">➤</button>
+        </form>
+      </div>
+    </div>`;
+  if (_chatPoll) clearInterval(_chatPoll);
+  _chatPoll = setInterval(() => { if (currentPage === 'messages') pgMessages(); }, 8000);
+  if (_chatConv) openChatConv(_chatConv, true);
+  else $('#chat-thread').innerHTML = `<div class="chat-empty" style="margin:auto">${t('no_messages') || 'Select a conversation'}</div>`;
 }
-async function openMsgDetail(id) {
-  const list = await api('/api/admin/messages?status=all');
-  const m = list.find(x => x.id === id); if (!m) return;
-  openModal(`
-    <h3 style="margin-bottom:14px">${t('message')} #${m.id}</h3>
-    <div class="form-card" style="background:var(--bg)">
-      <p><b>${t('message_from')}:</b> ${esc(m.name)} ${m.user_id ? '' : `(${t('guest')})`}</p>
-      <p><b>${t('phone')}:</b> ${esc(m.phone)} &nbsp; <b>${t('email')}:</b> ${esc(m.email || '—')}</p>
-      <p><b>${t('subject')}:</b> ${esc(m.subject || '—')}</p>
-      <p style="margin-top:8px;white-space:pre-wrap">${esc(m.message)}</p>
-      <p style="color:var(--muted);font-size:.82rem;margin-top:8px">${fmtD(m.created_at)}</p>
-    </div>
-    ${m.admin_reply ? `<div class="form-card" style="background:#e8f8ef;margin-top:12px">
-      <p><b>${t('admin_reply')}:</b></p><p style="white-space:pre-wrap">${esc(m.admin_reply)}</p>
-      <p style="color:var(--muted);font-size:.82rem">${fmtD(m.replied_at)}</p></div>` : ''}
-    <div class="field" style="margin-top:14px"><label>${t('write_reply')}</label>
-      <textarea id="msg-reply-text" rows="4" style="width:100%;padding:11px;border:1px solid var(--border);border-radius:8px">${esc(m.admin_reply || '')}</textarea></div>
-    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-      <button class="btn primary" onclick="sendMsgReply(${m.id},'${m.status}')">${t('send_reply')}</button>
-      ${m.status !== 'closed' ? `<button class="btn ghost" onclick="setMsgStatus(${m.id},'closed')">${t('mark_closed')}</button>` : `<button class="btn ghost" onclick="setMsgStatus(${m.id},'open')">${t('mark_open')}</button>`}
-      <button class="btn ghost" onclick="closeModal()">${t('close')}</button>
-    </div>`);
+async function openChatConv(key, silent) {
+  _chatConv = key;
+  $$('.chat-conv').forEach(el => el.classList.toggle('on', el.dataset.key === key));
+  const msgs = await api('/api/admin/chat/thread?key=' + encodeURIComponent(key)).catch(() => []);
+  const th = $('#chat-thread'); if (!th) return;
+  th.innerHTML = msgs.map(m => {
+    const mine = m.sender === 'admin';
+    return `<div class="chat-row ${mine ? 'me' : 'them'}">
+      ${!mine ? `<div class="chat-who">${esc(m.sender_name || t('guest'))}</div>` : ''}
+      <div class="chat-bubble">${esc(m.text)}<div class="chat-time">${fmtD(m.created_at)}</div></div>
+    </div>`;
+  }).join('') || `<div class="chat-empty">${t('no_messages')}</div>`;
+  th.scrollTop = th.scrollHeight;
+  pollMsgUnread();
 }
-async function sendMsgReply(id, curStatus) {
-  const reply = $('#msg-reply-text').value.trim();
-  if (!reply) return toast(t('required'), true);
-  await api(`/api/admin/messages/${id}/reply`, { method: 'POST', body: { reply } });
-  toast(t('reply_saved')); closeModal(); pgMessages();
+async function sendChatReply(e) {
+  e.preventDefault();
+  const inp = $('#chat-reply-input');
+  const text = inp.value.trim(); if (!text || !_chatConv) return false;
+  inp.disabled = true;
+  await api('/api/admin/chat/reply', { method: 'POST', body: { key: _chatConv, text } });
+  inp.value = ''; inp.disabled = false;
+  openChatConv(_chatConv, true); pgMessagesRefreshList();
+  return false;
 }
-async function setMsgStatus(id, status) { await api(`/api/admin/messages/${id}/status`, { method: 'PUT', body: { status } }); closeModal(); pgMessages(); }
+async function pgMessagesRefreshList() {
+  const convs = await api('/api/admin/chat/conversations').catch(() => []);
+  // light refresh: just re-render page quietly is heavy; update badge counts only
+  pollMsgUnread();
+}
 
 // ---------- Reports ----------
 async function pgReports() {
