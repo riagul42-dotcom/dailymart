@@ -25,6 +25,7 @@ async function loadLang() {
     if (state.t[k]) el.textContent = state.t[k];
   });
   $('#search-input').placeholder = state.t.search_placeholder || 'Search...';
+  const _lt = $('#lang-toggle'); if (_lt) _lt.querySelector('span').textContent = state.lang === 'bn' ? 'EN' : 'বাং';
 }
 function T(k, vars) {
   let s = state.t[k] || k;
@@ -184,68 +185,15 @@ function section(title, sub, list, link, linkText) {
 // ---------- Views ----------
 async function viewHome() {
   app.innerHTML = `<div class="loading-space" style="padding:80px;text-align:center">${T('loading')}</div>`;
-  const langQ = '?lang=' + state.lang + '&limit=10';
-  const [banners, featured, news, bests, deals, cats] = await Promise.all([
-    api('/api/banners?placement=home').catch(() => []),
-    api('/api/products' + langQ + '&featured=1').catch(() => ({ products: [] })),
-    api('/api/products' + langQ + '&is_new=1').catch(() => ({ products: [] })),
-    api('/api/products' + langQ + '&best=1&limit=8').catch(() => ({ products: [] })),
-    api('/api/products' + langQ + '&discount=1&limit=8').catch(() => ({ products: [] })),
+  const langQ = '?lang=' + state.lang;
+  const [all, cats] = await Promise.all([
+    api('/api/products' + langQ + '&limit=50').catch(() => ({ products: [] })),
     api('/api/categories?lang=' + state.lang).catch(() => [])
   ]);
-  const slides = (banners.length ? banners : [{
-    title_bn: T('banner_default_title'), title_en: T('banner_default_title'),
-    subtitle_bn: T('banner_default_sub'), subtitle_en: T('banner_default_sub'),
-    image: '', link: '#/shop'
-  }]);
   app.innerHTML = `
-    <div class="hero" id="hero">
-      <div class="hero-track" id="hero-track">
-        ${slides.map(b => `
-          <div class="hero-slide">
-            ${b.image ? `<div class="slide-bg" style="background-image:url('${esc(b.image)}')"></div>` : ''}
-            <div class="hero-content">
-              <h2>${esc(state.lang === 'en' ? (b.title_en || b.title_bn) : (b.title_bn || b.title_en))}</h2>
-              <p>${esc(state.lang === 'en' ? (b.subtitle_en || b.subtitle_bn) : (b.subtitle_bn || b.subtitle_en))}</p>
-              <a href="${esc(b.link || '#/shop')}" class="btn primary">${T('shop_now')}</a>
-            </div>
-          </div>`).join('')}
-      </div>
-      ${slides.length > 1 ? `<div class="hero-dots">${slides.map((_, i) => `<button class="${i === 0 ? 'on' : ''}" onclick="goSlide(${i})"></button>`).join('')}</div>` : ''}
-    </div>
-
     <section class="section"><div class="container">
-      <div class="trust-row">
-        <div class="trust-item"><span class="ic">✅</span><div><b>${T('trust_badge1')}</b><small>${T('genuine_product')}</small></div></div>
-        <div class="trust-item"><span class="ic">💵</span><div><b>${T('trust_badge2')}</b><small>${T('cod')}</small></div></div>
-        <div class="trust-item"><span class="ic">🚚</span><div><b>${T('trust_badge3')}</b><small>${T('home_delivery')} ${T('nationwide')}</small></div></div>
-        <div class="trust-item"><span class="ic">🎧</span><div><b>${T('trust_badge4')}</b><small>${T('contact_us')}</small></div></div>
-      </div>
-    </div></section>
-
-    ${section(T('featured_products'), T('featured_sub'), featured.products, '#/shop?featured=1')}
-    ${section(T('new_arrivals_title'), T('newest_arrivals_sub'), news.products, '#/shop?sort=new')}
-
-    <section class="section"><div class="container">
-      <div class="section-head"><div><h2>${T('shop_by_category')}</h2><div class="sub">${T('popular_cat_sub')}</div></div>
-      <a class="view-all" href="#/shop">${T('view_all')} →</a></div>
-      <div class="cat-strip">
-        ${cats.slice(0, 10).map(c => `<a class="cat-card" href="#/category/${c.id}">
-          ${c.image ? `<img src="${esc(c.image)}" onerror="this.outerHTML='<div class=ph>🛍️</div>'">` : '<div class="ph">🛍️</div>'}
-          <span>${esc(c.name)}</span></a>`).join('')}
-      </div>
-    </div></section>
-
-    ${section(T('best_sellers_title'), T('best_selling_sub'), bests.products, '#/shop?sort=popular')}
-    ${section(T('discount_deals'), T('on_sale_sub'), deals.products, '#/shop?discount=1')}
-
-    <section class="section"><div class="container">
-      <div class="promo">
-        <div><h3>${T('banner_text')}</h3><p>${T('order_confirmed_msg')}</p></div>
-        <a href="#/shop" class="btn" style="background:#fff;color:var(--primary)">${T('shop_now')}</a>
-      </div>
-    </div></section>`;
-  initHero(slides.length);
+      <div class="section-head"><div></div></div>
+      ${productRow(all.products)}</div></section>`;
 }
 let heroTimer, heroIdx = 0;
 function initHero(n) {
@@ -287,11 +235,6 @@ async function viewShop(params) {
     <div class="crumbs"><a href="#/">${T('home')}</a> / <b>${T('shop')}</b>${filters.search ? ` / ${T('search_results')}: "${esc(filters.search)}"` : ''}</div>
     <div class="shop-layout">
       <aside class="filter-box">
-        <h4>${T('filter')}</h4>
-        <div class="field"><label>${T('min_price')}</label><input id="f-min" type="number" value="${esc(filters.min)}" placeholder="0"></div>
-        <div class="field" style="margin-top:8px"><label>${T('max_price')}</label><input id="f-max" type="number" value="${esc(filters.max)}" placeholder="999999"></div>
-        <button class="btn primary btn-block sm" style="margin-top:10px" onclick="applyFilters()">${T('apply')}</button>
-        <button class="btn ghost btn-block sm" style="margin-top:6px" onclick="clearFilters()">${T('clear')}</button>
         <h4>${T('categories')}</h4>
         <label><input type="radio" name="fcat" value="" ${!filters.category ? 'checked' : ''} onchange="applyFilters()"> ${T('all')}</label>
         ${state.categories.map(c => `<label><input type="radio" name="fcat" value="${c.id}" ${String(c.id) === filters.category ? 'checked' : ''} onchange="applyFilters()"> ${esc(c.name)}</label>`).join('')}
@@ -307,7 +250,6 @@ async function viewShop(params) {
             <option value="name" ${filters.sort === 'name' ? 'selected' : ''}>${T('price_asc')}</option>
           </select>
           ${filters.discount ? `<span class="discount-tag">-${T('on_sale')}</span>` : ''}
-          <span class="result-count">${data.total} ${T('results_for')} "${esc(filters.search || T('all'))}"</span>
         </div>
         ${productRow(data.products)}
         ${pages > 1 ? `<div class="pagination">
@@ -347,6 +289,19 @@ function goPage(p) {
   location.hash = '#/shop?' + sp.toString();
 }
 
+async function viewCategories() {
+  const cats = state.categories.length ? state.categories : await api('/api/categories?lang=' + state.lang).catch(() => []);
+  app.innerHTML = `<div class="container" style="padding:24px 16px;max-width:640px">
+    <div class="crumbs"><a href="#/">${T('home')}</a> / <b>${T('categories')}</b></div>
+    <h2 style="margin-bottom:18px">${T('categories')}</h2>
+    <div class="cat-list-page">
+      <a class="cat-list-item" href="#/shop"><span class="ci-ic">🛒</span><span>${T('all')}</span><span class="ci-arrow">›</span></a>
+      ${cats.map(c => `<a class="cat-list-item" href="#/category/${c.id}">
+        <span class="ci-ic">${c.image ? `<img src="${esc(c.image)}" style="width:34px;height:34px;object-fit:cover;border-radius:8px">` : '🛍️'}</span>
+        <span>${esc(c.name)}${c.product_count ? ` <small style="color:var(--muted)">(${c.product_count})</small>` : ''}</span>
+        <span class="ci-arrow">›</span></a>`).join('')}
+    </div></div>`;
+}
 async function viewCategory(id) {
   const cat = state.categories.find(c => String(c.id) === String(id));
   app.innerHTML = `<div class="container" style="padding:24px 16px"><div class="crumbs"><a href="#/">${T('home')}</a> / <a href="#/shop">${T('shop')}</a> / <b>${esc(cat ? cat.name : '')}</b></div>
@@ -516,11 +471,11 @@ async function viewCheckout() {
   if (!state.cart.length) { location.hash = '#/cart'; return; }
   const s = state.settings;
   const pays = [
-    { id: 'cod', label: T('cod'), icon: '💵', on: s.enable_cod !== '0' },
-    { id: 'bkash', label: 'bKash', icon: '🟪', on: s.enable_bkash !== '0' },
-    { id: 'nagad', label: 'Nagad', icon: '🟠', on: s.enable_nagad !== '0' },
-    { id: 'rocket', label: 'Rocket', icon: '🟣', on: s.enable_rocket !== '0' },
-    { id: 'card', label: T('card'), icon: '💳', on: s.enable_card === '1' }
+    { id: 'cod', label: T('cod'), logo: 'COD', on: s.enable_cod !== '0' },
+    { id: 'bkash', label: 'bKash', logo: 'bKash', on: s.enable_bkash !== '0' },
+    { id: 'nagad', label: 'Nagad', logo: 'Nagad', on: s.enable_nagad !== '0' },
+    { id: 'rocket', label: 'Rocket', logo: 'Rocket', on: s.enable_rocket !== '0' },
+    { id: 'card', label: T('card'), logo: 'CARD', on: s.enable_card === '1' }
   ].filter(p => p.on);
   let addresses = [];
   if (state.user) addresses = await api('/api/addresses').catch(() => []);
@@ -557,7 +512,7 @@ async function viewCheckout() {
           <div class="pay-methods" id="pay-methods">
             ${pays.map((p, i) => `<label class="pay-method ${i === 0 ? 'sel' : ''}">
               <input type="radio" name="pay" value="${p.id}" ${i === 0 ? 'checked' : ''} onchange="document.querySelectorAll('.pay-method').forEach(x=>x.classList.remove('sel'));this.closest('.pay-method').classList.add('sel')">
-              <span style="font-size:1.3rem">${p.icon}</span><b>${p.label}</b>
+              <span class="pay-badge">${p.logo}</span><b>${p.label}</b>
             </label>`).join('')}
           </div>
         </div>
@@ -830,7 +785,7 @@ async function viewPage(slug) {
 
 // ---------- Auth ----------
 // ---------- Message Us ----------
-function openMsgModal() {
+function openMsgModal(preset) {
   const m = $('#msg-modal'); if (!m) return;
   $('#msg-modal-title').textContent = T('message_us');
   $('#lbl-name').textContent = T('name') || 'Name';
@@ -851,7 +806,13 @@ function openMsgModal() {
     $('#msg-login-hint').textContent = T('need_help_msg');
     $('#msg-login-hint').style.display = 'block';
   }
-  $('#msg-subject').value = ''; $('#msg-body').value = ''; $('#msg-form-msg').textContent = ''; $('#msg-form-msg').className = 'form-msg';
+  $('#msg-subject').value = preset === 'sell' ? T('sell_subject') : '';
+  $('#msg-body').value = '';
+  $('#msg-form-msg').textContent = ''; $('#msg-form-msg').className = 'form-msg';
+  const hint = $('#msg-login-hint');
+  if (preset === 'sell') { hint.textContent = T('sell_hint'); hint.style.display = 'block'; }
+  else if (!state.user) { hint.textContent = T('need_help_msg'); hint.style.display = 'block'; }
+  else hint.style.display = 'none';
   m.style.display = 'flex';
 }
 async function submitMsgForm(e) {
@@ -938,6 +899,7 @@ async function doLogout() {
 }
 function updateAccountLink() {
   const a = $('#account-link');
+  if (!a) return;
   a.querySelector('span').textContent = state.user ? state.user.name.split(' ')[0] : T('account');
 }
 
@@ -985,6 +947,7 @@ async function route() {
   window.scrollTo(0, 0);
   try {
     if (seg[0] === 'shop') return await viewShop();
+    if (seg[0] === 'categories') return await viewCategories();
     if (seg[0] === 'category' && seg[1]) return await viewCategory(seg[1]);
     if (seg[0] === 'product' && seg[1]) return await viewProduct(seg[1]);
     if (seg[0] === 'cart') return await viewCart();
@@ -1029,11 +992,11 @@ function applySettings() {
   }
   $('#site-name').textContent = state.lang === 'en' ? (s.site_name_en || s.site_name_bn || 'Daily Mart') : (s.site_name_bn || s.site_name_en || 'Daily Mart');
   $('#site-slogan').textContent = state.lang === 'en' ? (s.slogan_en || s.slogan_bn || '') : (s.slogan_bn || s.slogan_en || '');
-  $('#foot-name').textContent = $('#site-name').textContent;
-  $('#foot-slogan').textContent = $('#site-slogan').textContent;
-  $('#foot-copy').textContent = `© ${new Date().getFullYear()} ${$('#site-name').textContent} — ${state.lang === 'en' ? (s.footer_text_en || '') : (s.footer_text_bn || '')} ${T('all_rights')}`;
-  $('#foot-contact').innerHTML = `${esc(s.phone || '')}<br>${esc(s.email || '')}<br>${esc(s.address || '')}`;
-  $('#foot-hours').textContent = s.business_hours ? `🕐 ${s.business_hours}` : '';
+  const _fn = $('#foot-name'); if (_fn) _fn.textContent = $('#site-name').textContent;
+  const _fs = $('#foot-slogan'); if (_fs) _fs.textContent = $('#site-slogan').textContent;
+  const _fc = $('#foot-copy'); if (_fc) _fc.textContent = `© ${new Date().getFullYear()} ${$('#site-name').textContent} — ${state.lang === 'en' ? (s.footer_text_en || '') : (s.footer_text_bn || '')} ${T('all_rights')}`;
+  const _fct = $('#foot-contact'); if (_fct) _fct.innerHTML = `${esc(s.phone || '')}<br>${esc(s.email || '')}<br>${esc(s.address || '')}`;
+  const _fh = $('#foot-hours'); if (_fh) _fh.textContent = s.business_hours ? `🕐 ${s.business_hours}` : '';
   const soc = [];
   if (s.facebook) soc.push(`<a href="${esc(s.facebook)}" target="_blank" title="Facebook">f</a>`);
   if (s.instagram) soc.push(`<a href="${esc(s.instagram)}" target="_blank" title="Instagram">📷</a>`);
@@ -1041,10 +1004,10 @@ function applySettings() {
   if (s.tiktok) soc.push(`<a href="${esc(s.tiktok)}" target="_blank" title="TikTok">♪</a>`);
   const waNum = waDigits(s.whatsapp);
   const wa = waNum ? `<a href="https://wa.me/${waNum}" target="_blank" style="background:#25d366" title="WhatsApp">W</a>` : '';
-  $('#socials').innerHTML = soc.join('') + wa;
+  const _soc = $('#socials'); if (_soc) _soc.innerHTML = soc.join('') + wa;
   const waf = $('#wa-float');
-  if (waNum) { waf.href = 'https://wa.me/' + waNum; waf.style.display = 'flex'; waf.title = s.whatsapp; }
-  else waf.style.display = 'none';
+  if (waf) { if (waNum) { waf.href = 'https://wa.me/' + waNum; waf.style.display = 'flex'; waf.title = s.whatsapp; } else waf.style.display = 'none'; }
+  const caf = $('#call-float'); if (caf && s.phone) caf.href = 'tel:' + String(s.phone).replace(/[^\d+]/g, '');
   const mf = $('#msg-float'); if (mf) mf.title = T('message_us');
   if (s.logo) {
     $('#logo-area').innerHTML = `<img src="${esc(s.logo)}" style="height:44px" onerror="this.outerHTML='🛒 <b>Daily Mart</b>'">`;
@@ -1089,6 +1052,19 @@ async function checkAuth() {
 // Districts of Bangladesh
 const districts = ['ঢাকা','চট্টগ্রাম','সিলেট','রাজশাহী','খুলনা','বরিশাল','রংপুর','ময়মনসিংহ','কুমিল্লা','জামালপুর','নেত্রকোণা','শেরপুর','মৌলভীবাজার','ব্রাহ্মণবাড়িয়া','কিশোরগঞ্জ','নরসিংদী','টাঙ্গাইল','পাবনা','বগুড়া','দিনাজপুর','লালমনিরহাট','কুড়িগ্রাম','নীলফামারী','পঞ্চগড়','ঠাকুরগাঁও','নওগাঁ','সিরাজগঞ্জ','জয়পুরহাট','গাইবান্ধা','চাঁপাইনবাবগঞ্জ','নাটোর','বাগেরহাট','মাগুরা','ঝিনাইদহ','যশোর','সাতক্ষীরা','নড়াইল','চুয়াডাঙ্গা','মেহেরপুর','কুষ্টিয়া','সুনামগঞ্জ','হবিগঞ্জ','চাঁদপুর','ফেনী','নোয়াখালী','লক্ষ্মীপুর','কক্সবাজার','বান্দরবান','রাঙ্গামাটি','খাগড়াছড়ি','পটুয়াখালী','ভোলা','পিরোজপুর','বরগুনা'];
 
+// Dark mode
+function applyDark() {
+  const dark = localStorage.getItem('dm_dark') === '1';
+  document.body.classList.toggle('dark', dark);
+  const b = $('#dark-toggle'); if (b) b.innerHTML = dark ? '☀️<span>Light</span>' : '🌙<span>Dark</span>';
+}
+const _darkBtn = $('#dark-toggle'); if (_darkBtn) _darkBtn.onclick = () => {
+  const on = !document.body.classList.contains('dark');
+  localStorage.setItem('dm_dark', on ? '1' : '0');
+  applyDark();
+};
+applyDark();
+
 // ---------- Event bindings ----------
 $('#search-btn').onclick = () => {
   const q = $('#search-input').value.trim();
@@ -1101,12 +1077,35 @@ $('#lang-toggle').onclick = async () => {
   if (state.user) api('/api/auth/profile', { method: 'PUT', body: { lang: state.lang } }).catch(() => {});
   await loadLang(); await loadCategories(); applySettings(); route();
 };
-$('#cat-menu-btn').onclick = () => $('#cat-dropdown').classList.toggle('hidden');
+const _catBtn = $('#cat-menu-btn'); if (_catBtn) _catBtn.onclick = () => $('#cat-dropdown').classList.toggle('hidden');
+function renderNavDrawer() {
+  const body = $('#nd-body');
+  body.innerHTML = `
+    <div class="nd-sec"><div class="nd-title">${T('menu')}</div>
+      <a class="nd-link" href="#/"><span>🏠</span> ${T('home')}</a>
+      <a class="nd-link" href="#/track"><span>📦</span> ${T('track_order')}</a>
+      <a class="nd-link" href="#/account"><span>👤</span> ${T('account')}</a>
+      <a class="nd-link" href="#/shop"><span>🛍️</span> ${T('shop')}</a>
+      <a class="nd-link" href="#/page/about"><span>ℹ️</span> ${T('about_us')}</a>
+      <a class="nd-link" href="#/page/contact"><span>📞</span> ${T('contact_us')}</a>
+      <a class="nd-link" href="#/page/faq"><span>❓</span> ${T('faq')}</a>
+    </div>`;
+}
+function closeNavDrawer() { $('#nav-drawer').classList.add('hidden'); $('#drawer-overlay').classList.add('hidden'); }
+async function openNavDrawer() {
+  if (!state.categories.length) await loadCategories().catch(() => {});
+  renderNavDrawer();
+  $('#nav-drawer').classList.remove('hidden'); $('#drawer-overlay').classList.remove('hidden');
+}
+const _menuBtn = $('#menu-btn'); if (_menuBtn) _menuBtn.onclick = openNavDrawer;
+document.addEventListener('click', e => { if (e.target.closest('.menu-open')) openNavDrawer(); });
+const _ndClose = $('#nd-close'); if (_ndClose) _ndClose.onclick = closeNavDrawer;
+$('#nd-body').addEventListener('click', e => { if (e.target.closest('a')) closeNavDrawer(); });
+$('#drawer-overlay').onclick = () => { $('#cart-drawer').classList.add('hidden'); closeNavDrawer(); };
 document.addEventListener('click', e => {
   if (!e.target.closest('#cat-dropdown') && !e.target.closest('#cat-menu-btn')) $('#cat-dropdown').classList.add('hidden');
 });
 $('#cart-close').onclick = () => { $('#cart-drawer').classList.add('hidden'); $('#drawer-overlay').classList.add('hidden'); };
-$('#drawer-overlay').onclick = $('#cart-close').onclick;
 document.querySelector('.cart-link').onclick = e => {
   e.preventDefault(); hydrateCartPrices();
   $('#cart-drawer').classList.remove('hidden'); $('#drawer-overlay').classList.remove('hidden');

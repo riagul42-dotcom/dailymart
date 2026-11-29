@@ -103,6 +103,7 @@ const dict = {
     days: 'দিন', hours: 'ঘণ্টা', mins: 'মিনিট', secs: 'সেকেন্ড',
     offer_ends: 'অফার শেষ',
     trust_badge1: '১০০% অরিজিনাল', trust_badge2: 'ক্যাশ অন ডেলিভারি', trust_badge3: 'সারা দেশে ডেলিভারি', trust_badge4: '২৪/৭ সাপোর্ট',
+    our_promise: 'আমাদের প্রতিশ্রুতি', support_247: 'যোগাযোগ করুন',
     banner_default_title: 'Daily Mart-এ স্বাগতম',
     banner_default_sub: 'সবকিছু এক জায়গায় — সেরা ডিল',
     category_products: 'ক্যাটাগরির পণ্য',
@@ -485,6 +486,7 @@ const dict = {
     days: 'Days', hours: 'Hours', mins: 'Mins', secs: 'Secs',
     offer_ends: 'Offer Ends',
     trust_badge1: '100% Original', trust_badge2: 'Cash on Delivery', trust_badge3: 'Nationwide Delivery', trust_badge4: '24/7 Support',
+    our_promise: 'Our Promise', support_247: 'Contact Us',
     banner_default_title: 'Welcome to Daily Mart',
     banner_default_sub: 'Everything in one place - best deals',
     category_products: 'Category Products',
@@ -773,7 +775,9 @@ Object.assign(dict.bn, {
   messages: 'মেসেজ', my_messages: 'আমার মেসেজ', no_messages: 'কোনো মেসেজ নেই',
   admin_reply: 'অ্যাডমিনের উত্তর', reply: 'উত্তর', you: 'আপনি', admin: 'অ্যাডমিন',
   chat_with_us: 'WhatsApp-এ চ্যাট', need_help_msg: 'কিছু জানতে চান? আমাদের লিখুন',
-  message_status_open: 'উত্তরের অপেক্ষায়', message_status_replied: 'উত্তর দেওয়া হয়েছে', message_status_closed: 'বন্ধ'
+  message_status_open: 'উত্তরের অপেক্ষায়', message_status_replied: 'উত্তর দেওয়া হয়েছে', message_status_closed: 'বন্ধ',
+  sell_products: '🛍️ পণ্য বিক্রয় করুন', sell_subject: 'পণ্য সরবরাহ / বিক্রয়',
+  sell_hint: 'পণ্য সরবরাহ করতে চাইলে ফর্মটি পূরণ করুন — আমাদের টিম যোগাযোগ করবে।'
 });
 Object.assign(dict.en, {
   message_us: 'Message Us', send_message: 'Send Message', your_message: 'Your Message',
@@ -781,7 +785,9 @@ Object.assign(dict.en, {
   messages: 'Messages', my_messages: 'My Messages', no_messages: 'No messages yet',
   admin_reply: 'Admin Reply', reply: 'Reply', you: 'You', admin: 'Admin',
   chat_with_us: 'Chat on WhatsApp', need_help_msg: 'Have a question? Message us',
-  message_status_open: 'Awaiting reply', message_status_replied: 'Replied', message_status_closed: 'Closed'
+  message_status_open: 'Awaiting reply', message_status_replied: 'Replied', message_status_closed: 'Closed',
+  sell_products: '🛍️ Sell Products', sell_subject: 'Product Supply / Sell',
+  sell_hint: 'Want to supply products? Fill the form — our team will contact you.'
 });
 
 function t(lang, key) {

@@ -11,15 +11,8 @@
 <body>
 <div id="announcement"></div>
 <header id="header">
-  <div class="topbar">
-    <div class="container topbar-inner">
-      <span id="topbar-contact"></span>
-      <div class="topbar-right">
-        <button id="lang-toggle" class="lang-btn">EN</button>
-      </div>
-    </div>
-  </div>
   <div class="container header-main">
+    <button id="menu-btn" class="h-act menu-btn" title="Menu">☰</button>
     <a href="#/" class="logo" id="logo-area">
       <span class="logo-icon">🛒</span>
       <span class="logo-text"><b id="site-name">Daily Mart</b><small id="site-slogan"></small></span>
@@ -29,57 +22,16 @@
       <button id="search-btn">🔍</button>
     </div>
     <div class="header-actions">
-      <a href="#/track" class="h-act" title="Track Order">📦<span data-i18n="track_order">অর্ডার ট্র্যাক</span></a>
+      <button id="dark-toggle" class="h-act" title="Dark Mode">🌙<span>Dark</span></button>
+      <button id="lang-toggle" class="h-act lang-toggle-btn">🌐<span>EN</span></button>
       <a href="#/wishlist" class="h-act" id="wishlist-link">❤️<span data-i18n="wishlist">উইশলিস্ট</span><em id="wish-count" class="badge hidden">0</em></a>
-      <a href="#/account" class="h-act" id="account-link">👤<span data-i18n="account">অ্যাকাউন্ট</span></a>
       <a href="#/cart" class="h-act cart-link">🛍️<span data-i18n="cart">কার্ট</span><em id="cart-count" class="badge hidden">0</em></a>
     </div>
   </div>
-  <nav class="navbar">
-    <div class="container nav-inner">
-      <button id="cat-menu-btn" class="cat-menu-btn">☰ <span data-i18n="categories">ক্যাটাগরি</span></button>
-      <div class="nav-links">
-        <a href="#/" data-i18n="home">হোম</a>
-        <a href="#/shop" data-i18n="shop">শপ</a>
-        <a href="#/page/about" data-i18n="about_us">আমাদের সম্পর্কে</a>
-        <a href="#/page/contact" data-i18n="contact_us">যোগাযোগ</a>
-        <a href="#/page/faq" data-i18n="faq">FAQ</a>
-      </div>
-    </div>
-  </nav>
   <div id="cat-dropdown" class="cat-dropdown hidden"></div>
 </header>
 
 <main id="app"></main>
-
-<footer id="footer">
-  <div class="container footer-grid">
-    <div>
-      <h3 id="foot-name">Daily Mart</h3>
-      <p id="foot-slogan"></p>
-      <div class="socials" id="socials"></div>
-    </div>
-    <div>
-      <h4 data-i18n="quick_links">দ্রুত লিংক</h4>
-      <a href="#/shop" data-i18n="shop">শপ</a>
-      <a href="#/page/about" data-i18n="about_us">আমাদের সম্পর্কে</a>
-      <a href="#/page/faq" data-i18n="faq">সাধারণ জিজ্ঞাসা</a>
-      <a href="#/page/contact" data-i18n="contact_us">যোগাযোগ</a>
-    </div>
-    <div>
-      <h4 data-i18n="policies">নীতি</h4>
-      <a href="#/page/privacy" data-i18n="privacy_policy">গোপনীয়তা নীতি</a>
-      <a href="#/page/return" data-i18n="return_policy">রিটার্ন নীতি</a>
-      <a href="#/page/terms" data-i18n="terms">শর্তাবলী</a>
-    </div>
-    <div>
-      <h4 data-i18n="customer_care">গ্রাহক সেবা</h4>
-      <p id="foot-contact"></p>
-      <p id="foot-hours"></p>
-    </div>
-  </div>
-  <div class="footer-bottom"><div class="container" id="foot-copy"></div></div>
-</footer>
 
 <!-- Cart drawer -->
 <div id="cart-drawer" class="drawer hidden">
@@ -114,8 +66,27 @@
   </div>
 </div>
 
+<!-- Bottom navigation -->
+<nav id="bottom-nav">
+  <a href="#/categories" id="bn-cat"><span>☰</span><small data-i18n="categories">ক্যাটাগরি</small></a>
+  <a href="#/"><span>🏠</span><small data-i18n="home">হোম</small></a>
+  <a href="#/shop"><span>🛍️</span><small data-i18n="shop">শপ</small></a>
+  <a href="#/page/about"><span>ℹ️</span><small data-i18n="about_us">আমাদের সম্পর্কে</small></a>
+  <a href="#/page/contact"><span>📞</span><small data-i18n="contact_us">যোগাযোগ</small></a>
+  <a href="#/page/faq"><span>❓</span><small data-i18n="faq">সাধারণ জিজ্ঞাসা</small></a>
+</nav>
+
+<!-- Navigation drawer -->
+<div id="nav-drawer" class="nav-drawer hidden">
+  <div class="nd-head"><b data-i18n="menu">মেনু</b><button class="drawer-close" id="nd-close">✕</button></div>
+  <div id="nd-body" class="nd-body"></div>
+</div>
+
 <!-- Floating contact buttons -->
 <div id="float-btns">
+  <a id="call-float" class="float-btn call-btn" href="tel:01706277348" title="Call Us">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.4 11.4 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .57 3.57 1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>
+  </a>
   <a id="wa-float" class="float-btn wa-btn" target="_blank" rel="noopener" title="WhatsApp" style="display:none">
     <svg viewBox="0 0 32 32" width="26" height="26" fill="currentColor"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.6.8 5 2.3 7L4 29l7.2-2.2c1.9 1 4 1.6 6.3 1.6 6.6 0 12-5.4 12-12S22.6 3 16 3zm0 21.8c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.3 1.3 1.3-4.1-.3-.4c-1.1-1.7-1.7-3.7-1.7-5.7 0-5.5 4.5-10 10-10s10 4.5 10 10-4.5 9.9-10 9.9zm5.6-7.5c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.7-1.7-1-.9-1.7-2-1.9-2.3-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.6.1-.2 0-.4 0-.6l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 3s1.2 3.4 1.4 3.7c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.8.8.3 1.5.2 2 .1.6-.1 1.8-.7 2.1-1.4.3-.7.3-1.3.2-1.4-.1-.2-.3-.3-.6-.5z"/></svg>
   </a>
