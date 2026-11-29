@@ -565,3 +565,12 @@ body.dark .modal { background:rgba(0,0,0,.7); }
 body.dark .overlay { background:rgba(0,0,0,.6); }
 body.dark .hero-sell-btn { background:rgba(255,255,255,.92); color:var(--primary); }
 body.dark .badge { background:var(--primary); }
+body.dark .cat-card span, body.dark .cat-card small { color:var(--text); }
+body.dark .prod-body, body.dark .prod-actions, body.dark .modal-card, body.dark .drawer-body,
+body.dark .form-card, body.dark .summary-box, body.dark .filter-box, body.dark .page-content { color:var(--text); }
+body.dark .form-card h3, body.dark .modal-card h3, body.dark .summary-box h3 { color:var(--text); }
+body.dark .pay-method b, body.dark .pay-method span { color:var(--text); }
+body.dark .cat-list-item small { color:var(--muted); }
+body.dark .nd-link { color:#ff8fab; }
+body.dark .nd-link:hover { color:#ffb3cd; }
+body.dark .h-act > :first-child, body.dark .menu-btn { color:#fff; }

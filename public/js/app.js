@@ -1090,10 +1090,6 @@ function renderNavDrawer() {
       <a class="nd-link" href="#/"><span>🏠</span> ${T('home')}</a>
       <a class="nd-link" href="#/track"><span>📦</span> ${T('track_order')}</a>
       <a class="nd-link" href="#/account"><span>👤</span> ${T('account')}</a>
-      <a class="nd-link" href="#/shop"><span>🛍️</span> ${T('shop')}</a>
-      <a class="nd-link" href="#/page/about"><span>ℹ️</span> ${T('about_us')}</a>
-      <a class="nd-link" href="#/page/contact"><span>📞</span> ${T('contact_us')}</a>
-      <a class="nd-link" href="#/page/faq"><span>❓</span> ${T('faq')}</a>
       <a class="nd-link" href="javascript:void" id="nd-install"><span>📲</span> ${T('download_app')}</a>
       <a class="nd-link" href="javascript:void" id="nd-msg"><span>💬</span> ${T('message_us')}</a>
       <a class="nd-link" href="javascript:void" id="nd-dark"><span id="nd-dark-ic"></span> <span id="nd-dark-tx"></span></a>
