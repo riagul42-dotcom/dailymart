@@ -574,3 +574,6 @@ body.dark .cat-list-item small { color:var(--muted); }
 body.dark .nd-link { color:#ff8fab; }
 body.dark .nd-link:hover { color:#ffb3cd; }
 body.dark .h-act > :first-child, body.dark .menu-btn { color:#fff; }
+
+.msg-badge { position:absolute; top:-4px; right:-4px; background:#e64980; color:#fff; font-size:.6rem; font-weight:700; border-radius:10px; padding:1px 5px; }
+#msg-float { position:relative; }

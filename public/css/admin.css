@@ -60,3 +60,5 @@ body { background:#f0f2f5; }
   .form-grid { grid-template-columns:1fr; }
   .form-grid .full { grid-column:auto; }
 }
+
+.nav-badge { background:#e64980; color:#fff; font-size:.68rem; font-weight:700; border-radius:10px; padding:1px 7px; margin-left:4px; }

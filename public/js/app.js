@@ -824,6 +824,7 @@ async function submitMsgForm(e) {
       subject: $('#msg-subject').value, message: $('#msg-body').value,
       website: e.target.website.value
     }});
+    if (!state.user) localStorage.setItem('dm_msg_phone', $('#msg-phone').value.trim());
     $('#msg-form-msg').textContent = T('message_sent'); $('#msg-form-msg').className = 'form-msg ok';
     e.target.reset();
     setTimeout(() => { $('#msg-modal').style.display = 'none'; }, 1200);
@@ -835,7 +836,8 @@ async function submitMsgForm(e) {
 
 // ---------- Messages (account) ----------
 async function messagesHtml() {
-  const list = await api('/api/messages/mine').catch(() => []);
+  const q = state.user ? '' : ('?phone=' + encodeURIComponent(localStorage.getItem('dm_msg_phone') || ''));
+  const list = await api('/api/messages/mine' + q).catch(() => []);
   const st = { open: T('message_status_open'), replied: T('message_status_replied'), closed: T('message_status_closed') };
   if (!list.length) return `<div class="form-card"><p style="text-align:center;color:var(--muted);padding:20px">${T('no_messages')}</p>
     <button class="btn primary btn-block" onclick="openMsgModal()">${T('message_us')}</button></div>`;
@@ -1009,6 +1011,7 @@ function applySettings() {
   if (waf) { if (waNum) { waf.href = 'https://wa.me/' + waNum; waf.style.display = 'flex'; waf.title = s.whatsapp; } else waf.style.display = 'none'; }
   const caf = $('#call-float'); if (caf && s.phone) caf.href = 'tel:' + String(s.phone).replace(/[^\d+]/g, '');
   const mf = $('#msg-float'); if (mf) mf.title = T('message_us');
+  updateMsgBadge();
   if (s.logo) {
     $('#logo-area').innerHTML = `<img src="${esc(s.logo)}" style="height:44px" onerror="this.outerHTML='🛒 <b>Daily Mart</b>'">`;
   }
@@ -1019,6 +1022,22 @@ function applySettings() {
   }
   document.title = (state.lang === 'en' ? (s.site_name_en || 'Daily Mart') : (s.site_name_bn || 'Daily Mart')) + ' - ' + (state.lang === 'en' ? (s.slogan_en || '') : (s.slogan_bn || ''));
 }
+// ---------- Message unread badge ----------
+let _msgBadgeInt = null;
+async function updateMsgBadge() {
+  const n = state.user ? (await api('/api/messages/unread-count').catch(() => ({ count: 0 }))).count || 0 : 0;
+  const badge = n > 0 ? `<span class="msg-badge">${n > 99 ? '99+' : n}</span>` : '';
+  const mf = $('#msg-float');
+  if (mf) mf.innerHTML = `💬${badge}`;
+  const nd = $('#nd-msg');
+  if (nd) nd.innerHTML = `<span>💬${badge}</span> ${T('message_us')}`;
+}
+function startMsgBadgePoll() {
+  if (_msgBadgeInt) return;
+  _msgBadgeInt = setInterval(updateMsgBadge, 30000);
+  updateMsgBadge();
+}
+
 async function loadCategories() {
   state.categories = await api('/api/categories?lang=' + state.lang).catch(() => []);
   renderCatDropdown();
@@ -1173,4 +1192,6 @@ route = async function () { await _route(); initStars(); };
   if (!location.hash) location.hash = '#/';
   else await route();
   setInterval(updateBadges, 5000);
+  startMsgBadgePoll();
+  setInterval(updateMsgBadge, 30000);
 })();

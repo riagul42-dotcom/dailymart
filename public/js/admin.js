@@ -206,11 +206,23 @@ function openModal(html) { $('#modal-body').innerHTML = html; $('#modal').classL
 function closeModal() { $('#modal').classList.add('hidden'); }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
+let msgUnread = 0;
 function renderNav() {
-  $('#side-nav').innerHTML = NAV.map(([id, ic, key]) => `<a href="javascript:void" data-pg="${id}" class="${currentPage === id ? 'on' : ''}">${ic} ${t(key)}</a>`).join('');
+  $('#side-nav').innerHTML = NAV.map(([id, ic, key]) => {
+    const badge = id === 'messages' && msgUnread > 0 ? ` <span class="nav-badge">${msgUnread > 99 ? '99+' : msgUnread}</span>` : '';
+    return `<a href="javascript:void" data-pg="${id}" class="${currentPage === id ? 'on' : ''}">${ic} ${t(key)}${badge}</a>`;
+  }).join('');
   $$('#side-nav a').forEach(a => a.onclick = () => go(a.dataset.pg));
   $('#page-title').textContent = t(currentPage);
 }
+async function pollMsgUnread() {
+  try {
+    const r = await api('/api/admin/messages/unread-count');
+    const c = r.count || 0;
+    if (c !== msgUnread) { msgUnread = c; renderNav(); }
+  } catch {}
+}
+setInterval(pollMsgUnread, 30000);
 function go(page) { currentPage = page; renderNav(); loadPage(page); $('#sidebar')?.classList?.remove('open'); document.querySelector('.sidebar').classList.remove('open'); }
 async function loadPage(p) {
   content.innerHTML = `<div class="panel" style="text-align:center;padding:60px">${t('loading')}</div>`;

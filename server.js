@@ -476,14 +476,37 @@ app.post('/api/messages', messageLimiter, (req, res) => {
   const finalMsg = String(message || '').trim();
   if (!finalName || !finalPhone || finalMsg.length < 3) return res.status(400).json({ error: 'required_fields' });
   if (finalMsg.length > 3000) return res.status(400).json({ error: 'too_long' });
-  const info = db.prepare('INSERT INTO messages (user_id, name, phone, email, subject, message) VALUES (?,?,?,?,?,?)')
+  const info = db.prepare('INSERT INTO messages (user_id, name, phone, email, subject, message, unread_admin) VALUES (?,?,?,?,?,?,1)')
     .run(u && u.role === 'user' ? u.id : null, finalName.slice(0, 120), finalPhone.slice(0, 20),
          String(email || uname.email || '').slice(0, 120), String(subject || '').slice(0, 200), finalMsg);
   res.json({ ok: true, id: info.lastInsertRowid });
 });
 
-app.get('/api/messages/mine', requireAuth, (req, res) => {
-  res.json(db.prepare('SELECT id, name, phone, email, subject, message, admin_reply, status, created_at, replied_at FROM messages WHERE user_id=? ORDER BY created_at DESC').all(req.user.id));
+// unread columns (safe for existing DBs)
+try { db.exec("ALTER TABLE messages ADD COLUMN unread_admin INTEGER DEFAULT 1"); } catch {}
+try { db.exec("ALTER TABLE messages ADD COLUMN unread_user INTEGER DEFAULT 0"); } catch {}
+try { db.exec("UPDATE messages SET unread_admin=1 WHERE unread_admin IS NULL"); } catch {}
+
+app.get('/api/messages/mine', (req, res) => {
+  const u = authUser(req);
+  const phone = String(req.query.phone || '').trim();
+  let rows = [];
+  if (u && u.role === 'user') {
+    rows = db.prepare('SELECT id, name, phone, email, subject, message, admin_reply, status, created_at, replied_at FROM messages WHERE user_id=? OR (user_id IS NULL AND phone=?) ORDER BY created_at DESC')
+      .all(u.id, phone || '___');
+    db.prepare('UPDATE messages SET unread_user=0 WHERE user_id=?').run(u.id);
+  } else if (phone) {
+    rows = db.prepare('SELECT id, name, phone, email, subject, message, admin_reply, status, created_at, replied_at FROM messages WHERE user_id IS NULL AND phone=? ORDER BY created_at DESC').all(phone);
+  } else {
+    return res.status(401).json({ error: 'login_required' });
+  }
+  res.json(rows);
+});
+
+app.get('/api/messages/unread-count', (req, res) => {
+  const u = authUser(req);
+  if (!u || u.role !== 'user') return res.json({ count: 0 });
+  res.json({ count: db.prepare('SELECT COUNT(*) c FROM messages WHERE user_id=? AND unread_user=1').get(u.id).c });
 });
 
 // Guest order tracking: order_no + phone
@@ -972,14 +995,19 @@ app.get('/api/admin/messages', requireAdmin, (req, res) => {
   let sql = 'SELECT * FROM messages', params = [];
   if (status && status !== 'all') { sql += ' WHERE status=?'; params.push(status); }
   sql += ' ORDER BY CASE status WHEN \'open\' THEN 0 ELSE 1 END, created_at DESC LIMIT 300';
-  res.json(db.prepare(sql).all(...params));
+  const rows = db.prepare(sql).all(...params);
+  db.prepare('UPDATE messages SET unread_admin=0').run();
+  res.json(rows);
+});
+app.get('/api/admin/messages/unread-count', requireAdmin, (req, res) => {
+  res.json({ count: db.prepare('SELECT COUNT(*) c FROM messages WHERE unread_admin=1').get().c });
 });
 app.post('/api/admin/messages/:id/reply', requireAdmin, (req, res) => {
   const { reply } = req.body || {};
   const m = db.prepare('SELECT * FROM messages WHERE id=?').get(req.params.id);
   if (!m) return res.status(404).json({ error: 'not_found' });
   if (!reply || !String(reply).trim()) return res.status(400).json({ error: 'required_fields' });
-  db.prepare("UPDATE messages SET admin_reply=?, status='replied', replied_at=datetime('now') WHERE id=?")
+  db.prepare("UPDATE messages SET admin_reply=?, status='replied', replied_at=datetime('now'), unread_user=1 WHERE id=?")
     .run(String(reply).slice(0, 3000), m.id);
   logActivity(req.admin.id, 'message_reply', `msg #${m.id}`);
   res.json({ ok: true });
