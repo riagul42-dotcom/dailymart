@@ -400,8 +400,8 @@ body { padding-bottom:50px; }
 .nd-sec { padding:6px 0; }
 .nd-sec + .nd-sec { border-top:8px solid var(--bg); }
 .nd-title { padding:8px 18px; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-.nd-link { display:flex; align-items:center; gap:12px; padding:11px 18px; color:var(--text); text-decoration:none; font-weight:600; font-size:.95rem; }
-.nd-link:hover { background:var(--bg); color:var(--primary); }
+.nd-link { display:flex; align-items:center; gap:12px; padding:11px 18px; color:#e64980; text-decoration:none; font-weight:600; font-size:.95rem; }
+.nd-link:hover { background:var(--bg); color:#c2185b; }
 .nd-link span { font-size:1.1rem; width:22px; text-align:center; }
 .nd-link.nd-static { cursor:default; }
 .nd-link.nd-static:hover { background:transparent; color:var(--text); }
