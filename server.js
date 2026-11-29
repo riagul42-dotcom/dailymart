@@ -1015,10 +1015,11 @@ app.delete('/api/admin/reviews/:id', requireAdmin, (req, res) => {
 // ----- Live video -----
 const videoUpload = multer({
   storage,
-  limits: { fileSize: 200 * 1024 * 1024 },
+  limits: { fileSize: 500 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (/^video\//.test(file.mimetype) || /\.(mp4|webm|mov|m4v|3gp)$/i.test(file.originalname || '')) cb(null, true);
-    else cb(new Error('Only video files allowed'));
+    const name = file.originalname || '';
+    if (/^video\//.test(file.mimetype) || /\.(mp4|webm|mov|m4v|3gp|avi|mkv)$/i.test(name)) cb(null, true);
+    else cb(new Error('only_video_files'));
   }
 });
 app.get('/api/live', (req, res) => {
@@ -1194,7 +1195,11 @@ app.post('/api/admin/upload', requireAdmin, upload.array('files', 10), (req, res
 
 // ---------- Error handler ----------
 app.use((err, req, res, next) => {
-  if (err instanceof multer.MulterError) return res.status(400).json({ error: 'file_too_large' });
+  if (err instanceof multer.MulterError) {
+    const code = err.code === 'LIMIT_FILE_SIZE' ? 'file_too_large' : 'upload_error';
+    return res.status(400).json({ error: code });
+  }
+  if (err && err.message === 'only_video_files') return res.status(400).json({ error: 'only_video_files' });
   console.error(err);
   res.status(500).json({ error: 'server_error' });
 });
