@@ -1121,6 +1121,8 @@ document.addEventListener('click', e => { if (e.target.closest('.menu-open')) op
 const _ndClose = $('#nd-close'); if (_ndClose) _ndClose.onclick = closeNavDrawer;
 $('#nd-body').addEventListener('click', e => { if (e.target.closest('a')) closeNavDrawer(); });
 $('#drawer-overlay').onclick = () => { $('#cart-drawer').classList.add('hidden'); closeNavDrawer(); };
+const _bnMsg = $('#bn-msg'); if (_bnMsg) _bnMsg.onclick = e => { e.preventDefault(); openMsgModal(); };
+const _bnApp = $('#bn-app'); if (_bnApp) _bnApp.onclick = e => { e.preventDefault(); if (window.__dmInstall) window.__dmInstall(); else toast(T('install_hint')); };
 document.addEventListener('click', e => {
   if (!e.target.closest('#cat-dropdown') && !e.target.closest('#cat-menu-btn')) $('#cat-dropdown').classList.add('hidden');
 });
