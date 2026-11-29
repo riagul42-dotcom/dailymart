@@ -1095,9 +1095,24 @@ function renderNavDrawer() {
       <a class="nd-link" href="#/page/contact"><span>📞</span> ${T('contact_us')}</a>
       <a class="nd-link" href="#/page/faq"><span>❓</span> ${T('faq')}</a>
       <a class="nd-link" href="javascript:void" id="nd-install"><span>📲</span> ${T('download_app')}</a>
+      <a class="nd-link" href="javascript:void" id="nd-msg"><span>💬</span> ${T('message_us')}</a>
+      <a class="nd-link" href="javascript:void" id="nd-dark"><span id="nd-dark-ic"></span> <span id="nd-dark-tx"></span></a>
     </div>`;
   const ib = $('#nd-install');
   if (ib) ib.onclick = () => { if (window.__dmInstall) window.__dmInstall(); else toast(T('install_hint')); };
+  const mb = $('#nd-msg');
+  if (mb) mb.onclick = () => { closeNavDrawer(); openMsgModal(); };
+  const updDark = () => {
+    const dark = document.body.classList.contains('dark');
+    $('#nd-dark-ic').textContent = dark ? '☀️' : '🌙';
+    $('#nd-dark-tx').textContent = dark ? T('light_mode') : T('dark_mode');
+  };
+  updDark();
+  $('#nd-dark').onclick = () => {
+    const on = !document.body.classList.contains('dark');
+    localStorage.setItem('dm_dark', on ? '1' : '0');
+    applyDark(); updDark();
+  };
 }
 function closeNavDrawer() { $('#nav-drawer').classList.add('hidden'); $('#drawer-overlay').classList.add('hidden'); }
 async function openNavDrawer() {
