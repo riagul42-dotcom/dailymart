@@ -186,11 +186,15 @@ function section(title, sub, list, link, linkText) {
 async function viewHome() {
   app.innerHTML = `<div class="loading-space" style="padding:80px;text-align:center">${T('loading')}</div>`;
   const langQ = '?lang=' + state.lang;
-  const [all, cats] = await Promise.all([
+  const [all, cats, morning] = await Promise.all([
     api('/api/products' + langQ + '&limit=50').catch(() => ({ products: [] })),
-    api('/api/categories?lang=' + state.lang).catch(() => [])
+    api('/api/categories?lang=' + state.lang).catch(() => []),
+    api('/api/products' + langQ + '&morning=1&limit=12').catch(() => ({ products: [] }))
   ]);
   app.innerHTML = `
+    ${morning.products.length ? `<section class="section"><div class="container">
+      <div class="section-head"><h2>🌅 ${T('morning_products')}</h2></div>
+      ${productRow(morning.products)}</div></section>` : ''}
     <section class="section"><div class="container">
       <div class="section-head"><div></div></div>
       ${productRow(all.products)}</div></section>`;
@@ -1048,6 +1052,39 @@ function startMsgBadgePoll() {
   updateMsgBadge();
 }
 
+// ---------- Live video ----------
+async function checkLive() {
+  const btn = $('#live-btn'); if (!btn) return;
+  const d = await api('/api/live?lang=' + state.lang).catch(() => ({ enabled: false }));
+  btn.classList.toggle('hidden', !d.enabled);
+  window._liveData = d.enabled ? d : null;
+}
+async function openLiveModal() {
+  const m = $('#live-modal'); if (!m) return;
+  m.style.display = 'flex';
+  const box = $('#live-box');
+  const d = window._liveData || await api('/api/live?lang=' + state.lang).catch(() => null);
+  if (!d || !d.enabled) { box.innerHTML = `<p style="text-align:center;color:var(--muted);padding:30px">${T('live_ended') || 'Live ended'}</p>`; return; }
+  const p = d.product;
+  box.innerHTML = `
+    <video src="${esc(d.video)}" controls autoplay muted loop playsinline style="width:100%;border-radius:10px;background:#000;max-height:60vh"></video>
+    ${p ? `<div class="live-product">
+      <img src="${esc(p.image || '/img/icon.svg')}" alt="">
+      <div class="live-product-info">
+        <b>${esc(p.name)}</b>
+        <div class="prod-price"><span class="now">${money(p.final_price)}</span>${p.discount ? `<span class="was">${money(p.price)}</span><span class="off">-${p.discount}%</span>` : ''}</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn primary btn-sm" onclick="liveBuy(${p.id})">${T('order_now') || 'অর্ডার করুন'}</button>
+          <a class="btn ghost btn-sm" href="#/product/${p.slug || p.id}" onclick="document.getElementById('live-modal').style.display='none'">${T('details') || 'বিস্তারিত'}</a>
+        </div>
+      </div>
+    </div>` : ''}`;
+}
+function liveBuy(id) {
+  document.getElementById('live-modal').style.display = 'none';
+  addToCart(id, 1, true); hydrateCartPrices().then(() => location.hash = '#/checkout');
+}
+
 async function loadCategories() {
   state.categories = await api('/api/categories?lang=' + state.lang).catch(() => []);
   renderCatDropdown();
@@ -1203,4 +1240,6 @@ route = async function () { await _route(); initStars(); };
   setInterval(updateBadges, 5000);
   startMsgBadgePoll();
   setInterval(updateMsgBadge, 30000);
+  checkLive();
+  setInterval(checkLive, 30000);
 })();

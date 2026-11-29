@@ -36,6 +36,7 @@
       <input id="search-input" type="search" placeholder="পণ্য খুঁজুন..." autocomplete="off">
       <button id="search-btn">🔍</button>
     </div>
+    <button id="live-btn" class="live-btn hidden" onclick="openLiveModal()">🔴 <span data-i18n="live_now">Live</span></button>
     <div class="header-actions">
       <button id="lang-toggle" class="h-act lang-toggle-btn">🌐<span>EN</span></button>
       <a href="#/wishlist" class="h-act" id="wishlist-link">❤️<span data-i18n="wishlist">উইশলিস্ট</span><em id="wish-count" class="badge hidden">0</em></a>
@@ -93,6 +94,15 @@
 <div id="nav-drawer" class="nav-drawer hidden">
   <div class="nd-head"><b data-i18n="menu">মেনু</b><button class="drawer-close" id="nd-close">✕</button></div>
   <div id="nd-body" class="nd-body"></div>
+</div>
+
+<!-- Live video modal -->
+<div id="live-modal" class="modal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-card" style="max-width:560px">
+    <button class="modal-close" onclick="document.getElementById('live-modal').style.display='none'">✕</button>
+    <h3 style="margin-bottom:12px">🔴 <span data-i18n="live_now">Live</span></h3>
+    <div id="live-box"></div>
+  </div>
 </div>
 
 <!-- Message Us modal -->

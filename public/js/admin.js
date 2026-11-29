@@ -86,6 +86,10 @@ const AT = {
     reply:'উত্তর দিন', replied:'উত্তর দেওয়া হয়েছে', send_reply:'উত্তর পাঠান', reply_saved:'উত্তর সেভ হয়েছে',
     message_status:'স্ট্যাটাস', mark_closed:'বন্ধ করুন', mark_open:'পুনরায় খুলুন', no_messages:'কোনো মেসেজ নেই',
     write_reply:'উত্তর লিখুন...', guest:'অতিথি',
+    live:'লাইভ ভিডিও', live_enabled:'লাইভ ভিডিও চালু', live_hint:'চালু করলে সাইটে Search box-এর পাশে 🔴 Live বাটন দেখাবে',
+    live_video:'ভিডিও', no_video:'কোনো ভিডিও আপলোড হয়নি', live_product:'লাইভ পণ্য',
+    live_product_hint:'লাইভ ভিডিওর সাথে যে পণ্যটি দেখাবে — ক্রেতারা সরাসরি অর্ডার করতে পারবে',
+    morning_product:'সকালের পণ্য',
     settings_categories:{general:'সাধারণ',contact:'যোগাযোগ',delivery:'ডেলিভারি',payment:'পেমেন্ট',theme:'থিম',seo:'SEO',homepage:'হোমপেজ'}
   },
   en: {
@@ -163,6 +167,10 @@ const AT = {
     reply:'Reply', replied:'Replied', send_reply:'Send Reply', reply_saved:'Reply saved',
     message_status:'Status', mark_closed:'Close', mark_open:'Reopen', no_messages:'No messages',
     write_reply:'Write a reply...', guest:'Guest',
+    live:'Live Video', live_enabled:'Enable Live Video', live_hint:'When on, a 🔴 Live button appears next to the search box',
+    live_video:'Video', no_video:'No video uploaded', live_product:'Live Product',
+    live_product_hint:'Product shown with the live video — customers can order directly',
+    morning_product:'Morning Product',
     allow_guest:'Guest Checkout', stock_alert:'Stock Alert Threshold',
     newsletter:'Newsletter', download_app:'App',
     settings_categories:{general:'General',contact:'Contact',delivery:'Delivery',payment:'Payment',theme:'Theme',seo:'SEO',homepage:'Homepage'}
@@ -173,7 +181,7 @@ const t = k => (AT[admLang] && AT[admLang][k]) || AT.bn[k] || k;
 const NAV = [
   ['dashboard', '📊', 'dashboard'],
   ['products', '📦', 'products'], ['categories', '🗂️', 'categories'], ['orders', '🧾', 'orders'],
-  ['customers', '👥', 'customers'], ['reviews', '⭐', 'reviews'], ['messages', '💬', 'messages'],
+  ['customers', '👥', 'customers'], ['reviews', '⭐', 'reviews'], ['messages', '💬', 'messages'], ['live', '🔴', 'live'],
   ['coupons', '🎟️', 'coupons'], ['banners', '🖼️', 'banners'], ['pages', '📄', 'pages'],
   ['reports', '📈', 'reports'],
   ['settings', '⚙️', 'settings'], ['backup', '💾', 'backup'], ['activity', '📋', 'activity'], ['admins', '🔐', 'admins'], ['password', '🔑', 'password']
@@ -230,7 +238,7 @@ async function loadPage(p) {
     ({ dashboard: pgDashboard, products: pgProducts, categories: pgCategories, orders: pgOrders,
        customers: pgCustomers, coupons: pgCoupons, banners: pgBanners, pages: pgPages,
        reviews: pgReviews, reports: pgReports, settings: pgSettings, backup: pgBackup,
-       activity: pgActivity, admins: pgAdmins, password: pgPassword, messages: pgMessages }[p] || pgDashboard)();
+       activity: pgActivity, admins: pgAdmins, password: pgPassword, messages: pgMessages, live: pgLive }[p] || pgDashboard)();
   } catch (e) { content.innerHTML = `<div class="panel" style="color:var(--primary)">${e.message}</div>`; }
 }
 
@@ -353,6 +361,7 @@ async function productModal(id) {
         <div class="field full" style="display:flex;gap:20px">
           <label class="check-line"><input type="checkbox" name="featured" ${p.featured ? 'checked' : ''}> ${t('featured')}</label>
           <label class="check-line"><input type="checkbox" name="is_new" ${p.is_new ? 'checked' : ''}> ${t('new_arrival')}</label>
+          <label class="check-line"><input type="checkbox" name="morning" ${p.morning ? 'checked' : ''}> ${t('morning_product')}</label>
         </div>
       </div>
       <div style="display:flex;gap:10px;margin-top:18px;justify-content:flex-end">
@@ -365,6 +374,7 @@ async function productModal(id) {
     fd.append('images', $('#images-json').value);
     fd.set('featured', fd.get('featured') ? '1' : '0');
     fd.set('is_new', fd.get('is_new') ? '1' : '0');
+    fd.set('morning', fd.get('morning') ? '1' : '0');
     try {
       if (id) await api('/api/admin/products/' + id, { method: 'PUT', body: fd });
       else await api('/api/admin/products', { method: 'POST', body: fd });
@@ -745,6 +755,58 @@ async function pgMessagesRefreshList() {
   const convs = await api('/api/admin/chat/conversations').catch(() => []);
   // light refresh: just re-render page quietly is heavy; update badge counts only
   pollMsgUnread();
+}
+
+// ---------- Live video ----------
+async function pgLive() {
+  const [cfg, prods] = await Promise.all([
+    api('/api/admin/live'),
+    api('/api/products?limit=100&lang=' + admLang).catch(() => ({ products: [] }))
+  ]);
+  content.innerHTML = `
+    <div class="panel" style="max-width:720px">
+      <h3 style="margin-bottom:16px">🔴 ${t('live')}</h3>
+      <div class="form-card">
+        <label class="check-line" style="font-size:1rem"><input type="checkbox" id="live-enabled" ${cfg.enabled ? 'checked' : ''}> ${t('live_enabled')}</label>
+        <p style="color:var(--muted);font-size:.85rem;margin-top:6px">${t('live_hint')}</p>
+      </div>
+      <div class="form-card" style="margin-top:14px">
+        <h4 style="margin-bottom:10px">${t('live_video')}</h4>
+        ${cfg.video ? `<video src="/uploads/${esc(cfg.video)}" controls style="width:100%;max-height:300px;border-radius:10px;background:#000"></video>
+          <button class="btn sm danger" style="margin-top:8px" onclick="delLiveVideo()">${t('delete')}</button>` : `<p style="color:var(--muted)">${t('no_video')}</p>`}
+        <form id="live-video-form" enctype="multipart/form-data" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <input type="file" name="video" accept="video/*" required>
+          <button class="btn primary sm">${t('upload')}</button>
+        </form>
+        <div id="live-msg" class="form-msg"></div>
+      </div>
+      <div class="form-card" style="margin-top:14px">
+        <h4 style="margin-bottom:10px">${t('live_product')}</h4>
+        <select id="live-product" style="width:100%;padding:11px;border:1px solid var(--border);border-radius:8px">
+          <option value="">— ${t('none')} —</option>
+          ${prods.products.map(p => `<option value="${p.id}" ${String(p.id) === String(cfg.product_id) ? 'selected' : ''}>${esc(p.name)} — ${money(p.final_price)}</option>`).join('')}
+        </select>
+        <p style="color:var(--muted);font-size:.85rem;margin-top:6px">${t('live_product_hint')}</p>
+        <button class="btn primary" style="margin-top:12px" onclick="saveLiveConfig()">${t('save')}</button>
+      </div>
+    </div>`;
+  $('#live-video-form').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try { await api('/api/admin/live/video', { method: 'POST', body: fd }); toast(t('saved')); pgLive(); }
+    catch (err) { $('#live-msg').textContent = err.message; $('#live-msg').className = 'form-msg err'; }
+  };
+}
+async function delLiveVideo() {
+  if (!confirm(t('confirm_delete'))) return;
+  await api('/api/admin/live/video', { method: 'DELETE' }); toast(t('deleted')); pgLive();
+}
+async function saveLiveConfig() {
+  await api('/api/admin/live/config', { method: 'POST', body: {
+    enabled: $('#live-enabled').checked ? 1 : 0,
+    product_id: $('#live-product').value
+  }});
+  toast(t('saved'));
 }
 
 // ---------- Reports ----------

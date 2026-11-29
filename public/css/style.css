@@ -594,3 +594,12 @@ body.dark .h-act > :first-child, body.dark .menu-btn { color:#fff; }
 body.dark .chat-bubble{background:#2a2a2a}
 body.dark .chat-input{background:#1f1f1f}
 
+
+/* live video */
+.live-btn{display:inline-flex;align-items:center;gap:4px;background:#e64980;color:#fff;border:none;border-radius:18px;padding:6px 12px;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap;animation:livePulse 1.6s infinite}
+@keyframes livePulse{0%,100%{box-shadow:0 0 0 0 rgba(230,73,128,.5)}50%{box-shadow:0 0 0 6px rgba(230,73,128,0)}}
+.live-product{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:10px}
+.live-product img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+.live-product-info{flex:1;min-width:0}
+@media(max-width:700px){.live-btn{padding:5px 9px;font-size:.75rem}}
+

@@ -68,7 +68,7 @@ function productCard(p, lang) {
     price: p.price, sale_price: p.sale_price, final_price: price, discount,
     stock: p.stock, image: imgs[0] || '', images: imgs,
     category_id: p.category_id, category_name: p.cat_bn ? (lang === 'en' ? (p.cat_en || p.cat_bn) : (p.cat_bn || p.cat_en)) : '',
-    featured: p.featured, is_new: p.is_new,
+    featured: p.featured, is_new: p.is_new, morning: p.morning || 0,
     sales_count: p.sales_count, created_at: p.created_at, status: p.status
   };
 }
@@ -153,7 +153,7 @@ app.get('/api/categories', (req, res) => {
 });
 
 app.get('/api/products', (req, res) => {
-  const { category, search, sort, min, max, featured, is_new, discount, best, page = 1, limit = 12, lang = 'bn' } = req.query;
+  const { category, search, sort, min, max, featured, is_new, discount, best, morning, page = 1, limit = 12, lang = 'bn' } = req.query;
   let where = ['p.status=1'], params = [];
   if (category) { where.push('p.category_id=?'); params.push(category); }
   if (search) {
@@ -166,6 +166,7 @@ app.get('/api/products', (req, res) => {
   if (is_new === '1') where.push('p.is_new=1');
   if (discount === '1') where.push('p.sale_price IS NOT NULL AND p.sale_price < p.price');
   if (best === '1') where.push('p.sales_count > 0');
+  if (morning === '1') where.push('p.morning=1');
 
   let orderBy = 'p.created_at DESC';
   if (sort === 'price_asc') orderBy = 'COALESCE(p.sale_price,p.price) ASC';
@@ -491,6 +492,7 @@ app.post('/api/messages', messageLimiter, (req, res) => {
 try { db.exec("ALTER TABLE messages ADD COLUMN unread_admin INTEGER DEFAULT 1"); } catch {}
 try { db.exec("ALTER TABLE messages ADD COLUMN unread_user INTEGER DEFAULT 0"); } catch {}
 try { db.exec("UPDATE messages SET unread_admin=1 WHERE unread_admin IS NULL"); } catch {}
+try { db.exec('ALTER TABLE products ADD COLUMN morning INTEGER DEFAULT 0'); } catch {}
 
 app.get('/api/messages/mine', (req, res) => {
   const u = authUser(req);
@@ -710,6 +712,7 @@ function saveProduct(body, existing) {
     category_id: b.category_id ? Number(b.category_id) : null,
     images: JSON.stringify(Array.isArray(b.images) ? b.images : safeJson(b.images, [])),
     featured: Number(b.featured) ? 1 : 0, is_new: Number(b.is_new) ? 1 : 0,
+    morning: Number(b.morning) ? 1 : 0,
     status: b.status === 0 || b.status === '0' ? 0 : 1
   };
   return fields;
@@ -726,8 +729,8 @@ app.post('/api/admin/products', requireAdmin, upload.array('images', 10), (req, 
     let slug = f.slug, i = 1;
     while (db.prepare('SELECT id FROM products WHERE slug=?').get(slug)) slug = f.slug + '-' + (++i);
     f.slug = slug;
-    const info = db.prepare(`INSERT INTO products (sku,name_bn,name_en,slug,desc_bn,desc_en,price,sale_price,stock,category_id,images,featured,is_new,status)
-      VALUES (@sku,@name_bn,@name_en,@slug,@desc_bn,@desc_en,@price,@sale_price,@stock,@category_id,@images,@featured,@is_new,@status)`).run(f);
+    const info = db.prepare(`INSERT INTO products (sku,name_bn,name_en,slug,desc_bn,desc_en,price,sale_price,stock,category_id,images,featured,is_new,morning,status)
+      VALUES (@sku,@name_bn,@name_en,@slug,@desc_bn,@desc_en,@price,@sale_price,@stock,@category_id,@images,@featured,@is_new,@morning,@status)`).run(f);
     logActivity(req.admin.id, 'product_create', f.name_bn);
     res.json({ ok: true, id: info.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: e.message || 'error' }); }
@@ -746,7 +749,7 @@ app.put('/api/admin/products/:id', requireAdmin, upload.array('images', 10), (re
     while (db.prepare('SELECT id FROM products WHERE slug=? AND id!=?').get(slug, p.id)) slug = (f.slug || slugify(f.name_en)) + '-' + (++i);
     db.prepare(`UPDATE products SET sku=@sku,name_bn=@name_bn,name_en=@name_en,slug=@slug,desc_bn=@desc_bn,desc_en=@desc_en,
       price=@price,sale_price=@sale_price,stock=@stock,category_id=@category_id,images=@images,
-      featured=@featured,is_new=@is_new,status=@status,updated_at=datetime('now') WHERE id=@id`)
+      featured=@featured,is_new=@is_new,morning=@morning,status=@status,updated_at=datetime('now') WHERE id=@id`)
       .run({ ...f, slug, id: p.id });
     logActivity(req.admin.id, 'product_update', f.name_bn);
     res.json({ ok: true });
@@ -1009,6 +1012,47 @@ app.delete('/api/admin/reviews/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM reviews WHERE id=?').run(req.params.id); res.json({ ok: true });
 });
 
+// ----- Live video -----
+const videoUpload = multer({
+  storage,
+  limits: { fileSize: 200 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (/^video\//.test(file.mimetype) || /\.(mp4|webm|mov|m4v|3gp)$/i.test(file.originalname || '')) cb(null, true);
+    else cb(new Error('Only video files allowed'));
+  }
+});
+app.get('/api/live', (req, res) => {
+  const s = getSettings();
+  if (s.live_enabled !== '1' || !s.live_video) return res.json({ enabled: false });
+  let product = null;
+  if (s.live_product_id) {
+    const p = db.prepare(`SELECT p.*, c.name_bn AS cat_bn, c.name_en AS cat_en FROM products p
+      LEFT JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status=1`).get(s.live_product_id);
+    if (p) product = productCard(p, req.query.lang === 'en' ? 'en' : 'bn');
+  }
+  res.json({ enabled: true, video: '/uploads/' + s.live_video, product });
+});
+app.get('/api/admin/live', requireAdmin, (req, res) => {
+  const s = getSettings();
+  res.json({ enabled: s.live_enabled === '1', video: s.live_video || '', product_id: s.live_product_id || '' });
+});
+app.post('/api/admin/live/video', requireAdmin, videoUpload.single('video'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'no_file' });
+  setSetting('live_video', req.file.filename);
+  logActivity(req.admin.id, 'live_video_upload', req.file.filename);
+  res.json({ ok: true, video: req.file.filename });
+});
+app.delete('/api/admin/live/video', requireAdmin, (req, res) => {
+  setSetting('live_video', '');
+  res.json({ ok: true });
+});
+app.post('/api/admin/live/config', requireAdmin, (req, res) => {
+  const { enabled, product_id } = req.body || {};
+  setSetting('live_enabled', enabled ? '1' : '0');
+  setSetting('live_product_id', product_id || '');
+  res.json({ ok: true });
+});
+
 // ----- Settings -----
 app.get('/api/admin/settings', requireAdmin, (req, res) => res.json(getSettings()));
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
@@ -1024,7 +1068,8 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'google_analytics','facebook_pixel','gtm_id','tax_percent','packaging_charge',
     'min_order_amount','order_prefix','auto_confirm','sms_notification','whatsapp_notification',
     'email_notification','notify_admin_new_order','stock_alert_threshold','allow_guest_checkout',
-    'require_phone_verification','data_retention_days','auto_backup','backup_frequency'
+    'require_phone_verification','data_retention_days','auto_backup','backup_frequency',
+    'live_enabled','live_video','live_product_id'
   ]));
   let count = 0;
   for (const [k, v] of Object.entries(b)) {
