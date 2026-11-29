@@ -1,0 +1,14 @@
+{
+  "name": "Daily Mart - সবকিছু এক জায়গায়",
+  "short_name": "Daily Mart",
+  "description": "Daily Mart - বাংলাদেশের বিশ্বস্ত অনলাইন শপ",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#e64980",
+  "icons": [
+    { "src": "/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

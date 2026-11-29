@@ -1065,6 +1065,11 @@ const _darkBtn = $('#dark-toggle'); if (_darkBtn) _darkBtn.onclick = () => {
 };
 applyDark();
 
+// PWA: service worker + install prompt
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+let _installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _installEvt = e; window.__dmInstall = () => { if (_installEvt) { _installEvt.prompt(); _installEvt = null; } }; });
+
 // ---------- Event bindings ----------
 $('#search-btn').onclick = () => {
   const q = $('#search-input').value.trim();
@@ -1089,7 +1094,10 @@ function renderNavDrawer() {
       <a class="nd-link" href="#/page/about"><span>ℹ️</span> ${T('about_us')}</a>
       <a class="nd-link" href="#/page/contact"><span>📞</span> ${T('contact_us')}</a>
       <a class="nd-link" href="#/page/faq"><span>❓</span> ${T('faq')}</a>
+      <a class="nd-link" href="javascript:void" id="nd-install"><span>📲</span> ${T('download_app')}</a>
     </div>`;
+  const ib = $('#nd-install');
+  if (ib) ib.onclick = () => { if (window.__dmInstall) window.__dmInstall(); else toast(T('install_hint')); };
 }
 function closeNavDrawer() { $('#nav-drawer').classList.add('hidden'); $('#drawer-overlay').classList.add('hidden'); }
 async function openNavDrawer() {
