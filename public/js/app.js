@@ -1058,6 +1058,14 @@ async function checkLive() {
   const d = await api('/api/live?lang=' + state.lang).catch(() => ({ enabled: false }));
   btn.classList.toggle('hidden', !d.enabled);
   window._liveData = d.enabled ? d : null;
+  const mini = $('#live-mini');
+  if (mini) {
+    if (d.enabled && d.video) {
+      const v = $('#live-mini-video');
+      if (v && v.dataset.src !== d.video) { v.dataset.src = d.video; v.src = d.video; v.play().catch(() => {}); }
+      mini.classList.remove('hidden');
+    } else mini.classList.add('hidden');
+  }
 }
 async function openLiveModal() {
   const m = $('#live-modal'); if (!m) return;
