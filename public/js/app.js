@@ -186,30 +186,12 @@ function section(title, sub, list, link, linkText) {
 async function viewHome() {
   app.innerHTML = `<div class="loading-space" style="padding:80px;text-align:center">${T('loading')}</div>`;
   const langQ = '?lang=' + state.lang;
-  const [all, cats, morning, live] = await Promise.all([
+  const [all, cats, morning] = await Promise.all([
     api('/api/products' + langQ + '&limit=50').catch(() => ({ products: [] })),
     api('/api/categories?lang=' + state.lang).catch(() => []),
-    api('/api/products' + langQ + '&morning=1&limit=12').catch(() => ({ products: [] })),
-    api('/api/live?lang=' + state.lang).catch(() => ({ enabled: false }))
+    api('/api/products' + langQ + '&morning=1&limit=12').catch(() => ({ products: [] }))
   ]);
-  const lp = live.product;
   app.innerHTML = `
-    ${live.enabled ? `<section class="section" style="padding-top:8px"><div class="container">
-      <div class="live-inline">
-        <div class="live-inline-head"><span class="live-dot"></span> ${T('live_now')} — ${T('morning_products')}</div>
-        <video src="${esc(live.video)}" autoplay muted loop playsinline controls style="width:100%;border-radius:12px;background:#000;max-height:55vh"></video>
-        ${lp ? `<div class="live-product" style="margin-top:10px">
-          <img src="${esc(lp.image || '/img/icon.svg')}" alt="">
-          <div class="live-product-info">
-            <b>${esc(lp.name)}</b>
-            <div class="prod-price"><span class="now">${money(lp.final_price)}</span>${lp.discount ? `<span class="was">${money(lp.price)}</span><span class="off">-${lp.discount}%</span>` : ''}</div>
-            <div style="display:flex;gap:8px;margin-top:8px">
-              <button class="btn primary btn-sm" onclick="liveBuy(${lp.id})">${T('order_now')}</button>
-              <a class="btn ghost btn-sm" href="#/product/${lp.slug || lp.id}">${T('details')}</a>
-            </div>
-          </div>
-        </div>` : ''}
-      </div></div></section>` : ''}
     ${morning.products.length ? `<section class="section"><div class="container">
       <div class="section-head"><h2>🌅 ${T('morning_products')}</h2></div>
       ${productRow(morning.products)}</div></section>` : ''}
